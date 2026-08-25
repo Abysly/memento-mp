@@ -1,0 +1,12 @@
+# Python / Virtual Environment
+backend/venv/
+backend/__pycache__/
+backend/*.db
+
+# Node / React
+frontend/node_modules/
+frontend/dist/
+
+# System / Uploads
+uploads/
+.env
