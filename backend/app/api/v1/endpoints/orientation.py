@@ -1,0 +1,161 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+from datetime import datetime
+from typing import List
+from app.core.database import get_db
+from app.models.orientation import PatientProfile, DailyRoutine
+from app.schemas.orientation import (
+    OrientationResponse,
+    RoutineUpdate,
+    PatientProfileCreate,
+    PatientProfileUpdate,
+    PatientProfileResponse,
+)
+
+router = APIRouter(prefix="/orientation", tags=["orientation"])
+
+def get_time_of_day(hour: int) -> str:
+    if 5 <= hour < 12:
+        return "Morning"
+    elif 12 <= hour < 17:
+        return "Afternoon"
+    elif 17 <= hour < 21:
+        return "Evening"
+    else:
+        return "Night"
+
+@router.get("/", response_model=OrientationResponse)
+def get_orientation(db: Session = Depends(get_db)):
+    profile = db.query(PatientProfile).filter(PatientProfile.is_active == True).first()
+    if not profile:
+        profile = db.query(PatientProfile).first()
+        if profile:
+            profile.is_active = True
+            db.commit()
+            db.refresh(profile)
+
+    if not profile:
+        profile = PatientProfile(is_active=True)
+        db.add(profile)
+        db.commit()
+        db.refresh(profile)
+
+    now = datetime.now()
+    routines = db.query(DailyRoutine).order_by(DailyRoutine.order).all()
+
+    return {
+        "id": profile.id,
+        "patient_name": profile.full_name,
+        "preferred_name": profile.preferred_name,
+        "avatar_url": profile.avatar_url,
+        "home_address": profile.home_address,
+        "room_details": profile.room_details,
+        "emergency_contact_name": profile.emergency_contact_name,
+        "emergency_contact_phone": profile.emergency_contact_phone,
+        "emergency_contact_relation": profile.emergency_contact_relation or "Daughter",
+        "caregiver_note": profile.caregiver_note,
+        "diagnosis_stage": profile.diagnosis_stage or "Mild Cognitive Impairment",
+        "is_active": profile.is_active,
+        "enabled_features": profile.enabled_features,
+        "date_display": now.strftime("%A, %B %d, %Y"),
+        "time_display": now.strftime("%I:%M %p"),
+        "day_of_week": now.strftime("%A"),
+        "time_of_day": get_time_of_day(now.hour),
+        "routines": routines
+    }
+
+@router.get("/profiles", response_model=List[PatientProfileResponse])
+def get_profiles(db: Session = Depends(get_db)):
+    return db.query(PatientProfile).order_by(PatientProfile.is_active.desc(), PatientProfile.id.asc()).all()
+
+@router.post("/profiles", response_model=PatientProfileResponse)
+def create_profile(profile_in: PatientProfileCreate, db: Session = Depends(get_db)):
+    if profile_in.is_active:
+        db.query(PatientProfile).update({PatientProfile.is_active: False})
+        db.commit()
+
+    profile = PatientProfile(
+        full_name=profile_in.full_name,
+        preferred_name=profile_in.preferred_name,
+        home_address=profile_in.home_address or "Maplewood Cottage, Room 14B, Seattle, WA",
+        room_details=profile_in.room_details or "Corner room overlooking the garden",
+        emergency_contact_name=profile_in.emergency_contact_name or "Family Member",
+        emergency_contact_phone=profile_in.emergency_contact_phone or "(555) 234-5678",
+        emergency_contact_relation=profile_in.emergency_contact_relation or "Caregiver",
+        caregiver_note=profile_in.caregiver_note or f"Good day {profile_in.preferred_name}! You are safe, loved, and at home.",
+        avatar_url=profile_in.avatar_url or "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80",
+        diagnosis_stage=profile_in.diagnosis_stage or "Mild Cognitive Impairment",
+        is_active=profile_in.is_active if profile_in.is_active is not None else False,
+        enabled_features=profile_in.enabled_features or '{"today":true,"memories":true,"people":true,"journey":true,"scanner":true,"companion":true,"games":true,"addMemory":true,"voice":true,"reassurance":true}'
+    )
+    db.add(profile)
+    db.commit()
+    db.refresh(profile)
+    return profile
+
+@router.get("/profiles/{profile_id}", response_model=PatientProfileResponse)
+def get_profile(profile_id: int, db: Session = Depends(get_db)):
+    profile = db.query(PatientProfile).filter(PatientProfile.id == profile_id).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return profile
+
+@router.put("/profiles/{profile_id}", response_model=PatientProfileResponse)
+def update_profile(profile_id: int, profile_in: PatientProfileUpdate, db: Session = Depends(get_db)):
+    profile = db.query(PatientProfile).filter(PatientProfile.id == profile_id).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Profile not found")
+
+    if profile_in.is_active is True:
+        db.query(PatientProfile).filter(PatientProfile.id != profile_id).update({PatientProfile.is_active: False})
+
+    update_data = profile_in.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(profile, field, value)
+
+    db.commit()
+    db.refresh(profile)
+    return profile
+
+@router.post("/profiles/{profile_id}/activate", response_model=PatientProfileResponse)
+def activate_profile(profile_id: int, db: Session = Depends(get_db)):
+    profile = db.query(PatientProfile).filter(PatientProfile.id == profile_id).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Profile not found")
+
+    db.query(PatientProfile).update({PatientProfile.is_active: False})
+    profile.is_active = True
+    db.commit()
+    db.refresh(profile)
+    return profile
+
+@router.delete("/profiles/{profile_id}")
+def delete_profile(profile_id: int, db: Session = Depends(get_db)):
+    count = db.query(PatientProfile).count()
+    if count <= 1:
+        raise HTTPException(status_code=400, detail="Cannot delete the only remaining profile")
+
+    profile = db.query(PatientProfile).filter(PatientProfile.id == profile_id).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Profile not found")
+
+    was_active = profile.is_active
+    db.delete(profile)
+    db.commit()
+
+    if was_active:
+        first_profile = db.query(PatientProfile).first()
+        if first_profile:
+            first_profile.is_active = True
+            db.commit()
+
+    return {"message": "Profile deleted successfully"}
+
+@router.post("/routines/{routine_id}/toggle")
+def toggle_routine(routine_id: int, db: Session = Depends(get_db)):
+    routine = db.query(DailyRoutine).filter(DailyRoutine.id == routine_id).first()
+    if not routine:
+        raise HTTPException(status_code=404, detail="Routine not found")
+    routine.completed = not routine.completed
+    db.commit()
+    return {"id": routine.id, "completed": routine.completed}

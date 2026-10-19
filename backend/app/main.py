@@ -1,17 +1,82 @@
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.core.database import engine, Base
-from app.api.v1.endpoints import memories
+from fastapi.staticfiles import StaticFiles
 
-# Automatically create database tables on startup
+from sqlalchemy import text
+from app.core.database import engine, Base, SessionLocal
+import app.models # Register all SQLAlchemy models
+from app.seed_data import seed_database
+from app.services.face_service import face_service
+from app.api.v1.endpoints import memories, people, faces, orientation, companion, locations, medications
+
+def run_migrations():
+    """Ensures newly added columns are present in existing SQLite tables."""
+    with engine.connect() as conn:
+        try:
+            cursor = conn.connection.cursor()
+            # Migrate people columns
+            cursor.execute("PRAGMA table_info(people)")
+            res = cursor.fetchall()
+            existing_cols = [row[1] for row in res]
+            if existing_cols and "family_role" not in existing_cols:
+                cursor.execute("ALTER TABLE people ADD COLUMN family_role VARCHAR(50)")
+            if existing_cols and "related_to" not in existing_cols:
+                cursor.execute("ALTER TABLE people ADD COLUMN related_to VARCHAR(100)")
+            if existing_cols and "generation" not in existing_cols:
+                cursor.execute("ALTER TABLE people ADD COLUMN generation INTEGER DEFAULT 1")
+
+            # Migrate patient_profile columns
+            cursor.execute("PRAGMA table_info(patient_profile)")
+            profile_res = cursor.fetchall()
+            profile_cols = [row[1] for row in profile_res]
+            if profile_cols:
+                if "emergency_contact_relation" not in profile_cols:
+                    cursor.execute("ALTER TABLE patient_profile ADD COLUMN emergency_contact_relation VARCHAR(100) DEFAULT 'Daughter'")
+                if "avatar_url" not in profile_cols:
+                    cursor.execute("ALTER TABLE patient_profile ADD COLUMN avatar_url VARCHAR(500) DEFAULT 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80'")
+                if "diagnosis_stage" not in profile_cols:
+                    cursor.execute("ALTER TABLE patient_profile ADD COLUMN diagnosis_stage VARCHAR(100) DEFAULT 'Mild Cognitive Impairment'")
+                if "is_active" not in profile_cols:
+                    cursor.execute("ALTER TABLE patient_profile ADD COLUMN is_active BOOLEAN DEFAULT 1")
+                if "enabled_features" not in profile_cols:
+                    cursor.execute("ALTER TABLE patient_profile ADD COLUMN enabled_features TEXT DEFAULT '{\"today\":true,\"memories\":true,\"people\":true,\"journey\":true,\"scanner\":true,\"companion\":true,\"games\":true,\"addMemory\":true,\"voice\":true,\"reassurance\":true}'")
+
+            conn.connection.commit()
+        except Exception as e:
+            print(f"Schema migration warning: {e}")
+
+run_migrations()
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Memento API", version="1.0.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup: Seed initial data and warm up face recognizer
+    db = SessionLocal()
+    try:
+        seed_database(db)
+    finally:
+        db.close()
 
-# Enable CORS for React frontend (Vite runs on port 5173 by default)
+    try:
+        face_service.initialize()
+    except Exception as e:
+        print(f"Warning: Face service initialization deferred: {e}")
+
+    yield
+
+app = FastAPI(title="Memento API", version="1.0.0", lifespan=lifespan)
+
+# Enable CORS for React frontend
 origins = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
 ]
 
 app.add_middleware(
@@ -22,12 +87,24 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Include routers
+# Mount static media directory for known faces, test images, and assets
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+AI_TESTS_DIR = os.path.join(BASE_DIR, "ai_tests")
+if os.path.exists(AI_TESTS_DIR):
+    app.mount("/static", StaticFiles(directory=AI_TESTS_DIR), name="static")
+
+# Include API routers
 app.include_router(memories.router, prefix="/api/v1")
+app.include_router(people.router, prefix="/api/v1")
+app.include_router(faces.router, prefix="/api/v1")
+app.include_router(orientation.router, prefix="/api/v1")
+app.include_router(companion.router, prefix="/api/v1")
+app.include_router(locations.router, prefix="/api/v1")
+app.include_router(medications.router, prefix="/api/v1")
 
 @app.get("/")
 def read_root():
-    return {"message": "Welcome to the Memento API!"}
+    return {"message": "Welcome to the Memento Cognitive Companion API!"}
 
 @app.get("/health")
 def health_check():

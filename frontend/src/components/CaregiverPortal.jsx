@@ -1,0 +1,671 @@
+import React, { useState } from 'react';
+import {
+  Upload,
+  Sparkles,
+  UserPlus,
+  Trash2,
+  Calendar,
+  MapPin,
+  Users,
+  CheckCircle2,
+  AlertCircle,
+  FileText,
+  Heart,
+  Plus,
+  Settings,
+} from 'lucide-react';
+import {
+  uploadMemoryPhoto,
+  generateStory,
+  createMemory,
+  deleteMemory,
+  createPerson,
+  formatImageUrl,
+} from '../services/api';
+import CaregiverMedicationTab from './CaregiverMedicationTab';
+
+export default function CaregiverPortal({
+  memories = [],
+  people = [],
+  orientation,
+  onDataChanged,
+  onSwitchToPatientView,
+  onOpenProfileSettings,
+}) {
+  const patientName = orientation?.preferred_name || 'Eleanor';
+  const [activeSubTab, setActiveSubTab] = useState('upload'); // 'upload', 'manage', 'people', 'medications'
+
+  // Form states for memory upload
+  const [title, setTitle] = useState('');
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [uploadedUrl, setUploadedUrl] = useState('');
+  const [detectedPeople, setDetectedPeople] = useState([]);
+  const [taggedPeople, setTaggedPeople] = useState('');
+  const [timeAnchor, setTimeAnchor] = useState('This Week & Recent Days');
+  const [dateOccurred, setDateOccurred] = useState('');
+  const [location, setLocation] = useState('');
+  const [category, setCategory] = useState('Family');
+  const [anecdote, setAnecdote] = useState('');
+  const [aiStory, setAiStory] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
+  const [isGeneratingStory, setIsGeneratingStory] = useState(false);
+  const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
+  const [exifInfo, setExifInfo] = useState(null);
+
+  // Form states for new Person
+  const [newPersonName, setNewPersonName] = useState('');
+  const [newPersonRole, setNewPersonRole] = useState('');
+  const [newPersonBio, setNewPersonBio] = useState('');
+  const [newPersonMemories, setNewPersonMemories] = useState('');
+  const [newPersonPhone, setNewPersonPhone] = useState('');
+  const [newPersonPhoto, setNewPersonPhoto] = useState('');
+  const [personSaveSuccess, setPersonSaveSuccess] = useState('');
+
+  const handlePhotoSelected = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    setPhotoFile(file);
+    setPhotoPreview(URL.createObjectURL(file));
+    setIsUploading(true);
+    setSaveSuccessMsg('');
+
+    try {
+      const uploadRes = await uploadMemoryPhoto(file);
+      setUploadedUrl(uploadRes.image_url);
+
+      if (uploadRes.detected_people?.length > 0) {
+        setDetectedPeople(uploadRes.detected_people);
+        setTaggedPeople(uploadRes.detected_people_str);
+      }
+
+      // Auto-populate from EXIF metadata
+      if (uploadRes.exif?.has_exif) {
+        setExifInfo(uploadRes.exif);
+        if (uploadRes.exif.date_occurred && !dateOccurred) {
+          setDateOccurred(uploadRes.exif.date_occurred);
+        }
+        if (uploadRes.exif.era) {
+          setTimeAnchor(uploadRes.exif.era);
+        }
+        if (uploadRes.exif.location && !location) {
+          setLocation(uploadRes.exif.location);
+        }
+      }
+    } catch (err) {
+      console.error('Error uploading photo:', err);
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleAutoGenerateStory = async () => {
+    if (!title.trim()) {
+      alert('Please enter a memory title first (e.g. Afternoon Tea with Sarah)');
+      return;
+    }
+
+    setIsGeneratingStory(true);
+    try {
+      const res = await generateStory({
+        title,
+        tagged_people: taggedPeople,
+        location,
+        date_occurred: dateOccurred,
+        category,
+        anecdote,
+      });
+      setAiStory(res.story);
+    } catch (err) {
+      console.error('Error generating story:', err);
+    } finally {
+      setIsGeneratingStory(false);
+    }
+  };
+
+  const handleSaveMemory = async (e) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+
+    try {
+      await createMemory({
+        title,
+        description: anecdote || title,
+        ai_story: aiStory || anecdote || title,
+        date_occurred: dateOccurred,
+        era: timeAnchor,
+        location,
+        category,
+        image_url:
+          uploadedUrl ||
+          'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=800&q=80',
+        tagged_people: taggedPeople,
+        emotions: 'Warm, Loving, Peaceful',
+      });
+
+      setSaveSuccessMsg(`Memory "${title}" saved to Eleanor's vault!`);
+      // Reset form
+      setTitle('');
+      setPhotoFile(null);
+      setPhotoPreview('');
+      setUploadedUrl('');
+      setDetectedPeople([]);
+      setExifInfo(null);
+      setTaggedPeople('');
+      setDateOccurred('');
+      setLocation('');
+      setAnecdote('');
+      setAiStory('');
+
+      if (onDataChanged) onDataChanged();
+    } catch (err) {
+      console.error('Error saving memory:', err);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (confirm('Are you sure you want to remove this memory from Eleanor’s vault?')) {
+      await deleteMemory(id);
+      if (onDataChanged) onDataChanged();
+    }
+  };
+
+  const handleSavePerson = async (e) => {
+    e.preventDefault();
+    if (!newPersonName.trim() || !newPersonRole.trim()) return;
+
+    try {
+      await createPerson({
+        name: newPersonName,
+        relationship: newPersonRole,
+        bio: newPersonBio,
+        key_memories_summary: newPersonMemories,
+        phone_number: newPersonPhone,
+        photo_url:
+          newPersonPhoto ||
+          'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80',
+        last_seen: 'Recently',
+      });
+
+      setPersonSaveSuccess(`Added ${newPersonName} to Eleanor’s familiar circle!`);
+      setNewPersonName('');
+      setNewPersonRole('');
+      setNewPersonBio('');
+      setNewPersonMemories('');
+      setNewPersonPhone('');
+      setNewPersonPhoto('');
+
+      if (onDataChanged) onDataChanged();
+    } catch (err) {
+      console.error('Error saving person:', err);
+    }
+  };
+
+  return (
+    <div className="space-y-8 animate-fade-in max-w-5xl mx-auto">
+      {/* Top Banner */}
+      <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 text-xs font-bold mb-2">
+            <Heart className="w-3.5 h-3.5 fill-rose-400" />
+            <span>Caregiver & Family Portal</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold font-serif-warm tracking-tight">
+            Managing {patientName}'s Memory Vault
+          </h1>
+          <p className="text-sm text-slate-300 mt-1 max-w-xl">
+            Upload family photos remotely, verify face tags, draft comforting stories, and customize {patientName}'s cognitive features.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
+          {onOpenProfileSettings && (
+            <button
+              onClick={onOpenProfileSettings}
+              className="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-md transition flex items-center gap-2"
+            >
+              <Settings className="w-4 h-4" />
+              <span>Profile & Features</span>
+            </button>
+          )}
+          <button
+            onClick={onSwitchToPatientView}
+            className="px-5 py-2.5 rounded-2xl bg-white text-slate-900 hover:bg-slate-100 font-bold text-sm shadow-md transition"
+          >
+            View {patientName}'s Screen →
+          </button>
+        </div>
+      </div>
+
+      {/* Subtabs */}
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-3 overflow-x-auto">
+        <button
+          onClick={() => setActiveSubTab('upload')}
+          className={`px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 ${
+            activeSubTab === 'upload'
+              ? 'bg-rose-500 text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Upload className="w-4 h-4" />
+          <span>Upload & Craft Story</span>
+        </button>
+        <button
+          onClick={() => setActiveSubTab('manage')}
+          className={`px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 ${
+            activeSubTab === 'manage'
+              ? 'bg-rose-500 text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <FileText className="w-4 h-4" />
+          <span>Existing Memories ({memories.length})</span>
+        </button>
+        <button
+          onClick={() => setActiveSubTab('people')}
+          className={`px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 ${
+            activeSubTab === 'people'
+              ? 'bg-rose-500 text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <UserPlus className="w-4 h-4" />
+          <span>Loved Ones Directory ({people.length})</span>
+        </button>
+        <button
+          onClick={() => setActiveSubTab('medications')}
+          className={`px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 ${
+            activeSubTab === 'medications'
+              ? 'bg-rose-500 text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <AlertCircle className="w-4 h-4" />
+          <span>Medications</span>
+        </button>
+        {onOpenProfileSettings && (
+          <button
+            onClick={onOpenProfileSettings}
+            className="px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 text-amber-800 hover:bg-amber-100 bg-amber-50 border border-amber-200 ml-auto"
+          >
+            <Settings className="w-4 h-4 text-amber-600" />
+            <span>Profile & Feature Settings</span>
+          </button>
+        )}
+      </div>
+
+      {/* Tab 1: Upload & Craft Story */}
+      {activeSubTab === 'upload' && (
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">
+              Upload Family Photo & Generate Memory Story
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              The AI will automatically scan for familiar faces (e.g. Hari, Abhijith) and generate a gentle 2nd-person narrative for Eleanor.
+            </p>
+          </div>
+
+          {saveSuccessMsg && (
+            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+              <span>{saveSuccessMsg}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSaveMemory} className="space-y-6">
+            {/* Image Dropzone */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="md:col-span-1">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+                  Photo Upload
+                </label>
+                <div className="relative rounded-2xl border-2 border-dashed border-slate-300 hover:border-rose-400 bg-slate-50/50 aspect-square flex flex-col items-center justify-center p-4 text-center cursor-pointer transition overflow-hidden">
+                  {photoPreview ? (
+                    <img
+                      src={photoPreview}
+                      alt="Preview"
+                      className="w-full h-full object-cover rounded-xl"
+                    />
+                  ) : (
+                    <div className="space-y-2">
+                      <Upload className="w-8 h-8 text-slate-400 mx-auto" />
+                      <p className="text-xs font-bold text-slate-700">Click to Select Photo</p>
+                      <p className="text-[10px] text-slate-400">JPG, PNG from your camera or phone</p>
+                    </div>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoSelected}
+                    className="absolute inset-0 opacity-0 cursor-pointer"
+                  />
+                </div>
+
+                {isUploading && (
+                  <p className="text-xs font-bold text-rose-600 animate-pulse mt-2 text-center">
+                    Analyzing faces with local AI...
+                  </p>
+                )}
+
+                {/* Auto-detected Face tags */}
+                {detectedPeople.length > 0 && (
+                  <div className="mt-3 p-3 bg-emerald-50 rounded-xl border border-emerald-200 space-y-1">
+                    <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block">
+                      Faces Auto-Detected:
+                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      {detectedPeople.map((p, i) => (
+                        <span
+                          key={i}
+                          className="px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-900 text-xs font-bold"
+                        >
+                          {p}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Auto-detected EXIF Metadata Card */}
+                {exifInfo?.has_exif && (
+                  <div className="mt-3 p-3 bg-rose-50 rounded-xl border border-rose-200 space-y-1 text-xs animate-fade-in">
+                    <div className="flex items-center gap-1.5 text-rose-800 font-bold text-[11px] uppercase tracking-wider">
+                      <Sparkles className="w-3.5 h-3.5 text-rose-500" />
+                      <span>EXIF Auto-Extracted:</span>
+                    </div>
+                    <div className="text-slate-700 text-xs space-y-0.5 mt-1 font-medium">
+                      {exifInfo.date_occurred && (
+                        <p>📅 Taken: <strong>{exifInfo.date_occurred}</strong></p>
+                      )}
+                      {exifInfo.location && (
+                        <p>📍 Place: <strong>{exifInfo.location}</strong></p>
+                      )}
+                      {exifInfo.era && (
+                        <p>⏳ Era: <strong>{exifInfo.era}</strong></p>
+                      )}
+                      {exifInfo.camera_model && (
+                        <p className="text-[10px] text-slate-500">📷 Device: {exifInfo.camera_model}</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Memory Details Form */}
+              <div className="md:col-span-2 space-y-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                    Memory Title *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g. Afternoon Tea in the Tea Gardens"
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                      Time-Anchor Era
+                    </label>
+                    <select
+                      value={timeAnchor}
+                      onChange={(e) => setTimeAnchor(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm bg-white font-medium"
+                    >
+                      <option value="This Week & Recent Days">🌸 This Week & Recent Days</option>
+                      <option value="Last Summer & Recent Trips (2025–2026)">☀️ Last Summer & Recent Trips</option>
+                      <option value="When The Kids Were Growing Up (Family Years)">🏡 Family Years (1980s–1990s)</option>
+                      <option value="From Your College & Youth Days (1970s)">🎓 From Your College & Youth Days</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                      Approximate Date
+                    </label>
+                    <input
+                      type="text"
+                      value={dateOccurred}
+                      onChange={(e) => setDateOccurred(e.target.value)}
+                      placeholder="e.g. August 2026 or Summer 1994"
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                      Location
+                    </label>
+                    <input
+                      type="text"
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      placeholder="e.g. Munnar, Kerala or Maplewood Garden"
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                      Tagged People
+                    </label>
+                    <input
+                      type="text"
+                      value={taggedPeople}
+                      onChange={(e) => setTaggedPeople(e.target.value)}
+                      placeholder="e.g. Hari (Your Nephew), Abhijith (Your Grandson)"
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                    Quick Personal Anecdote / Notes
+                  </label>
+                  <input
+                    type="text"
+                    value={anecdote}
+                    onChange={(e) => setAnecdote(e.target.value)}
+                    placeholder="e.g. We had warm cardamom tea and laughed as the mountain clouds lifted."
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm"
+                  />
+                </div>
+
+                {/* AI Story Generation Trigger */}
+                <div className="pt-2">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                      Contextual AI Story (What Happened)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleAutoGenerateStory}
+                      disabled={isGeneratingStory}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 text-white text-xs font-bold hover:shadow-xs transition"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{isGeneratingStory ? 'Crafting Story...' : 'Generate AI Story'}</span>
+                    </button>
+                  </div>
+                  <textarea
+                    rows={4}
+                    value={aiStory}
+                    onChange={(e) => setAiStory(e.target.value)}
+                    placeholder="Click 'Generate AI Story' or write a loving 2nd-person story for Eleanor..."
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm font-serif-warm"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Save Button */}
+            <div className="pt-4 border-t border-slate-100 flex justify-end">
+              <button
+                type="submit"
+                className="px-6 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-md transition flex items-center gap-2"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Publish to Eleanor's Vault</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Tab 2: Manage Existing Memories */}
+      {activeSubTab === 'manage' && (
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
+          <h2 className="text-xl font-bold text-slate-900">Existing Memory Entries</h2>
+          <p className="text-xs text-slate-500">
+            Review or remove past memories if details need correcting.
+          </p>
+
+          <div className="divide-y divide-slate-100">
+            {memories.map((mem) => (
+              <div key={mem.id} className="py-4 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-14 h-14 rounded-xl overflow-hidden bg-slate-100 shrink-0">
+                    <img
+                      src={formatImageUrl(mem.image_url)}
+                      alt={mem.title}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-slate-900 text-base">{mem.title}</h4>
+                    <p className="text-xs text-slate-500">
+                      {mem.era} • {mem.date_occurred} • {mem.tagged_people || 'Family'}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => handleDelete(mem.id)}
+                  className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl transition"
+                  title="Remove memory"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Tab 3: Add/Manage Loved Ones */}
+      {activeSubTab === 'people' && (
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">Add New Loved One to Directory</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Enter their name, relationship role (*e.g. Your Daughter, Primary Caregiver*), and photo so the face recognizer and companion can guide Eleanor.
+            </p>
+          </div>
+
+          {personSaveSuccess && (
+            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+              <span>{personSaveSuccess}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSavePerson} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                Full Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={newPersonName}
+                onChange={(e) => setNewPersonName(e.target.value)}
+                placeholder="e.g. David Vance"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                Relationship Role *
+              </label>
+              <input
+                type="text"
+                required
+                value={newPersonRole}
+                onChange={(e) => setNewPersonRole(e.target.value)}
+                placeholder="e.g. Your Son, Your Physical Therapist"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 text-sm"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                Who They Are (Gentle Context)
+              </label>
+              <input
+                type="text"
+                value={newPersonBio}
+                onChange={(e) => setNewPersonBio(e.target.value)}
+                placeholder="e.g. Lives in Portland, calls you every Sunday, loves old jazz music."
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                Phone Number
+              </label>
+              <input
+                type="text"
+                value={newPersonPhone}
+                onChange={(e) => setNewPersonPhone(e.target.value)}
+                placeholder="e.g. (555) 678-1234"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                Photo URL
+              </label>
+              <input
+                type="text"
+                value={newPersonPhoto}
+                onChange={(e) => setNewPersonPhoto(e.target.value)}
+                placeholder="https://... or /static/..."
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 text-sm"
+              />
+            </div>
+
+            <div className="sm:col-span-2 flex justify-end pt-2">
+              <button
+                type="submit"
+                className="px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-md transition"
+              >
+                Add Person to Family Circle
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Tab 4: Medications */}
+      {activeSubTab === 'medications' && (
+        <CaregiverMedicationTab
+          patientName={patientName}
+          onDataChanged={onDataChanged}
+        />
+      )}
+    </div>
+  );
+}
