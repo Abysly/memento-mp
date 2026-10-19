@@ -27,8 +27,19 @@ class DailyRoutine(Base):
     __tablename__ = "daily_routines"
 
     id = Column(Integer, primary_key=True, index=True)
-    time_str = Column(String(50))   # e.g. "9:00 AM"
+    time_str = Column(String(50))   # e.g. "9:00 AM" or "09:00"
     title = Column(String(150))     # e.g. "Morning Breakfast & Heart Medication"
     description = Column(String(255), nullable=True) # e.g. "Warm oatmeal with blueberries at the dining table"
     completed = Column(Boolean, default=False)
     order = Column(Integer, default=0)
+    duration_minutes = Column(Integer, nullable=True, default=30)
+    category = Column(String(50), default="general") # personal_care, meals, exercise, medication, appointments, social, general
+    is_enabled = Column(Boolean, default=True)
+    reminder_enabled = Column(Boolean, default=False)
+    reminder_minutes_before = Column(Integer, default=15)
+    linked_person_id = Column(Integer, nullable=True)
+    linked_medication_id = Column(Integer, nullable=True)
+    linked_memory_id = Column(Integer, nullable=True)
+    created_by = Column(String(50), default="caregiver") # "patient", "caregiver"
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

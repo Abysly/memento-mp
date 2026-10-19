@@ -7,6 +7,7 @@ import {
   Check,
   Plus,
   Compass,
+  Calendar,
   BookOpen,
   Navigation,
   ScanFace,
@@ -39,6 +40,13 @@ const FEATURE_DEFINITIONS = [
     description: 'Current time, comforting day orientation, and scheduled daily routine checklist.',
     icon: Compass,
     color: 'text-amber-600 bg-amber-50 border-amber-200',
+  },
+  {
+    id: 'calendar',
+    title: 'Routines & Calendar',
+    description: 'Daily routines, month/week/day calendar, date-specific events, notes, and reminders.',
+    icon: Calendar,
+    color: 'text-amber-700 bg-amber-50 border-amber-200',
   },
   {
     id: 'memories',

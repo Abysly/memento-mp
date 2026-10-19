@@ -301,10 +301,16 @@ export default function OrientationBoard({
             )}
           </div>
 
-          <div className="mt-6 pt-4 border-t border-slate-100 text-center">
+          <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
             <p className="text-xs text-slate-400">
-              Tap any item to mark it as completed or revisit anytime.
+              Tap any item to mark completed.
             </p>
+            <button
+              onClick={() => onNavigateTab('calendar')}
+              className="text-xs font-bold text-amber-700 hover:text-amber-900 transition flex items-center gap-1"
+            >
+              <span>Full Calendar →</span>
+            </button>
           </div>
         </div>
 

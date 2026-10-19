@@ -3,6 +3,7 @@ from app.models.person import Person
 from app.models.orientation import PatientProfile, DailyRoutine
 from app.models.location import Location, Geofence
 from app.models.medication import Medication, MedicationLog
+from app.models.calendar import CalendarEvent, RoutineException, ScheduleReminder
 
 __all__ = [
     "Memory",
@@ -13,4 +14,7 @@ __all__ = [
     "Geofence",
     "Medication",
     "MedicationLog",
+    "CalendarEvent",
+    "RoutineException",
+    "ScheduleReminder",
 ]

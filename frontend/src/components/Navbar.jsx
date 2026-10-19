@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Compass,
+  Calendar,
   BookOpen,
   Users,
   ScanFace,
@@ -35,6 +36,7 @@ export default function Navbar({
 }) {
   const allPatientTabs = [
     { id: 'today', featureKey: 'today', label: "Today's Compass", icon: Compass },
+    { id: 'calendar', featureKey: 'calendar', label: 'Routines & Calendar', icon: Calendar },
     { id: 'memories', featureKey: 'memories', label: 'Past Memories', icon: BookOpen },
     { id: 'people', featureKey: 'people', label: "Who's Who", icon: Users },
     { id: 'journey', featureKey: 'journey', label: 'Safe Zone & Journey', icon: Navigation },

@@ -15,6 +15,7 @@ from app.models.orientation import PatientProfile, DailyRoutine
 from app.models.medication import Medication, MedicationLog
 from app.models.location import Location, Geofence
 from app.schemas.companion import CompanionChatResponse
+from app.models.calendar import CalendarEvent
 from app.services.medication_safety import (
     analyze_medication_query,
     build_medication_safety_instructions,
@@ -23,6 +24,13 @@ from app.services.medication_safety import (
     get_active_patient_medications,
     MedicationQueryAnalysis,
 )
+from app.services.schedule_query_resolver import (
+    analyze_schedule_query,
+    build_schedule_grounding_xml,
+    build_schedule_safety_instructions,
+    ScheduleQueryAnalysis,
+)
+from app.services.calendar_service import get_merged_schedule
 
 load_dotenv()
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -421,9 +429,13 @@ class CompanionService:
         Home, and Daily Routines formatted as semantic LLM tags, reinforced by deterministic
         medication safety analysis and server-side response validation.
         """
-        # 1. Deterministic pre-request medication safety analysis
+        # 1. Deterministic pre-request safety analyses
         analysis = analyze_medication_query(message, db)
         med_safety_prompt = build_medication_safety_instructions(analysis)
+
+        schedule_analysis = analyze_schedule_query(message, db)
+        schedule_xml = build_schedule_grounding_xml(schedule_analysis, db, patient_name)
+        schedule_safety_prompt = build_schedule_safety_instructions(schedule_analysis)
 
         # Build comprehensive linked knowledge tags
         kb = self.build_linked_knowledge_tags(db)
@@ -437,9 +449,9 @@ class CompanionService:
         if not client:
             if analysis.is_medication_query:
                 return generate_safe_offline_medication_response(analysis)
-            return self._offline_response(message, kb, analysis=analysis)
+            return self._offline_response(message, kb, analysis=analysis, schedule_analysis=schedule_analysis, db=db)
 
-        # Therapeutic Clinical System Instruction with Linked Semantic Tags and Strict Medication Safety Policy
+        # Therapeutic Clinical System Instruction with Linked Semantic Tags and Strict Medication/Schedule Safety Policy
         display_name = patient_name or "the user"
         doc_ref = p_data.get("doctor_name") or "your clinician"
         system_instruction = f"""You are Memento, an empathetic, soothing, and compassionate cognitive memory companion for {display_name}.
@@ -448,7 +460,11 @@ Your purpose is to provide gentle emotional reassurance, help recall loved ones,
 ALL PATIENT DATA IS STRUCTURED BELOW AS INTERLINKED SEMANTIC KNOWLEDGE TAGS:
 {xml_context}
 
+{schedule_xml}
+
 {med_safety_prompt}
+
+{schedule_safety_prompt}
 
 CRITICAL DATA INTEGRITY & SAFETY POLICIES:
 - Rule 0 (Never invent personal or medical data when database is empty): If the database contains no patient profile, family members, medications, locations, or memories, do NOT invent fictional names, addresses, family members (such as Eleanor, Sarah Vance, Maplewood Cottage, or Dr. Linda Evans), pill colors, or daily routines. Explicitly and gently state that this information has not been added or recorded yet.
@@ -539,6 +555,7 @@ THERAPEUTIC INTERACTION PRINCIPLES:
         message: str,
         kb: Dict[str, Any],
         analysis: Optional[MedicationQueryAnalysis] = None,
+        schedule_analysis: Optional[ScheduleQueryAnalysis] = None,
         db: Optional[Session] = None,
     ) -> dict:
         """
@@ -673,14 +690,106 @@ THERAPEUTIC INTERACTION PRINCIPLES:
                 "tags": ["Location: Not Recorded"],
             }
 
-        # 4. Daily Schedule / Routine
-        if any(w in text for w in ["today", "routine", "schedule", "plan", "what should i do", "afternoon"]):
+        # 4. Daily Schedule / Routine & Calendar Events
+        if (schedule_analysis and schedule_analysis.is_schedule_query) or any(w in text for w in ["today", "routine", "schedule", "calendar", "plan", "what should i do", "afternoon", "tomorrow", "appointment", "visiting", "bring"]):
+            target_date = schedule_analysis.primary_date if (schedule_analysis and schedule_analysis.primary_date) else datetime.utcnow().strftime("%Y-%m-%d")
+
+            # Check if user specifically asked about someone visiting, e.g. "When is Sarah visiting?"
+            if "visiting" in text or "visit" in text:
+                # Look for person name mentioned
+                for p in people:
+                    first_p = p.name.split()[0].lower()
+                    if first_p in text:
+                        if db is not None:
+                            ev = db.query(CalendarEvent).filter(
+                                (CalendarEvent.linked_person_id == p.id) | (CalendarEvent.title.ilike(f"%{p.name}%"))
+                            ).order_by(CalendarEvent.event_date.asc()).first()
+                            if ev:
+                                time_clause = f" at {ev.start_time}" if ev.start_time else ""
+                                return {
+                                    "reply": f"According to your calendar, {p.name} is scheduled to visit you on {ev.event_date}{time_clause}.",
+                                    "tone": "celebratory",
+                                    "suggested_questions": ["What is my routine today?", "Who else is visiting me?"],
+                                    "related_memory_id": None,
+                                    "related_person_id": p.id,
+                                    "related_medication_id": None,
+                                    "related_location_name": ev.location,
+                                    "tags": [f"Visit: {p.name}", f"Date: {ev.event_date}"],
+                                }
+                        return {
+                            "reply": f"There are no scheduled visits from {p.name} in your calendar records right now.",
+                            "tone": "reassuring",
+                            "suggested_questions": ["What is my routine today?", "Show me my family"],
+                            "related_memory_id": None,
+                            "related_person_id": p.id,
+                            "related_medication_id": None,
+                            "related_location_name": None,
+                            "tags": [f"Visit: None for {p.name}"],
+                        }
+
+            # Check notes inquiry, e.g. "Remind me what I need to bring to the doctor"
+            if db is not None and ("bring" in text or "note" in text or "remember" in text):
+                notes_query = db.query(CalendarEvent).filter(CalendarEvent.is_note == True)
+                if schedule_analysis and schedule_analysis.target_dates:
+                    notes_query = notes_query.filter(CalendarEvent.event_date.in_(schedule_analysis.target_dates))
+                found_notes = notes_query.all()
+                if found_notes:
+                    note_texts = [f'"{n.title}' + (f': {n.description}"' if n.description else '"') for n in found_notes]
+                    return {
+                        "reply": f"Here is what you have noted down: {'; '.join(note_texts)}.",
+                        "tone": "guiding",
+                        "suggested_questions": ["What is my routine today?", "What appointments do I have?"],
+                        "related_memory_id": None,
+                        "related_person_id": None,
+                        "related_medication_id": None,
+                        "related_location_name": None,
+                        "tags": ["Calendar: Notes"],
+                    }
+
+            # General schedule resolution for target date
+            if db is not None:
+                schedule = get_merged_schedule(db, target_date)
+                if schedule.items:
+                    routine_items = [it for it in schedule.items if it.item_type == "recurring_routine"]
+                    event_items = [it for it in schedule.items if it.item_type != "recurring_routine"]
+
+                    parts = []
+                    if routine_items:
+                        r_summary = ", ".join([f"{it.time_str}: {it.title}" for it in routine_items[:3]])
+                        parts.append(f"Your routine includes {r_summary}")
+                    if event_items:
+                        ev_summary = ", ".join([f"{it.title} at {it.time_str or it.start_time or 'scheduled time'}" for it in event_items])
+                        parts.append(f"You also have {ev_summary}")
+
+                    # Adherence safety note: Do not claim routine was completed
+                    reply_text = ". ".join(parts) + ". I can't tell from your records whether your scheduled activities have been completed yet."
+                    return {
+                        "reply": reply_text,
+                        "tone": "guiding",
+                        "suggested_questions": ["What medicines do I take?", "Show my photos", "Who is in my family?"],
+                        "related_memory_id": None,
+                        "related_person_id": None,
+                        "related_medication_id": None,
+                        "related_location_name": None,
+                        "tags": [f"Schedule: {schedule.date_display}"],
+                    }
+                else:
+                    return {
+                        "reply": f"You don't have any appointments or activities scheduled for {schedule.date_display} in your calendar records.",
+                        "tone": "reassuring",
+                        "suggested_questions": ["What is my routine today?", "Who is in my family?"],
+                        "related_memory_id": None,
+                        "related_person_id": None,
+                        "related_medication_id": None,
+                        "related_location_name": None,
+                        "tags": [f"Schedule: None for {target_date}"],
+                    }
+
+            # Fallback if db is not passed
             if routines:
                 routine_list = ", ".join([f"{r.time_str}: {r.title}" for r in routines[:3]])
-                name_clause = f", {patient_name}" if patient_name else ""
-                note_clause = f" {p_data.get('caregiver_note')}" if p_data.get("caregiver_note") else ""
                 return {
-                    "reply": f"Today is a calm, peaceful day{name_clause}. Here is what's planned for you: {routine_list}.{note_clause}",
+                    "reply": f"Your routine includes: {routine_list}. I can't tell from your records whether your scheduled activities have been completed.",
                     "tone": "guiding",
                     "suggested_questions": ["What medications do I take?", "Show me my photos"],
                     "related_memory_id": None,
@@ -690,7 +799,7 @@ THERAPEUTIC INTERACTION PRINCIPLES:
                     "tags": ["Schedule: Daily Routine"],
                 }
             return {
-                "reply": "No routine activities have been scheduled yet. You can relax and take your time.",
+                "reply": "No routine activities or events have been scheduled yet. You can relax and take your time.",
                 "tone": "guiding",
                 "suggested_questions": ["What medicines do I take?", "Who is in my family?"],
                 "related_memory_id": None,

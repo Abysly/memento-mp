@@ -49,7 +49,7 @@ def get_orientation(db: Session = Depends(get_db)):
             db.refresh(profile)
 
     now = datetime.now()
-    routines = db.query(DailyRoutine).order_by(DailyRoutine.order).all()
+    routines = db.query(DailyRoutine).filter(DailyRoutine.is_enabled == True).order_by(DailyRoutine.order).all()
 
     if not profile:
         return {

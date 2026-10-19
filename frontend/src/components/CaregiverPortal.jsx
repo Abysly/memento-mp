@@ -23,6 +23,7 @@ import {
   formatImageUrl,
 } from '../services/api';
 import CaregiverMedicationTab from './CaregiverMedicationTab';
+import RoutineCalendar from './RoutineCalendar';
 import { calculateAgeFromDob } from './ProfileSettingsModal';
 
 export default function CaregiverPortal({
@@ -293,6 +294,17 @@ export default function CaregiverPortal({
         >
           <AlertCircle className="w-4 h-4" />
           <span>Medications</span>
+        </button>
+        <button
+          onClick={() => setActiveSubTab('calendar')}
+          className={`px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 ${
+            activeSubTab === 'calendar'
+              ? 'bg-rose-500 text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Calendar className="w-4 h-4" />
+          <span>Routines & Calendar</span>
         </button>
         {onOpenProfileSettings && (
           <button
@@ -732,6 +744,14 @@ export default function CaregiverPortal({
         <CaregiverMedicationTab
           patientName={patientName}
           onDataChanged={onDataChanged}
+        />
+      )}
+
+      {/* Tab 5: Routines & Calendar */}
+      {activeSubTab === 'calendar' && (
+        <RoutineCalendar
+          patientName={patientName}
+          mode="caregiver"
         />
       )}
     </div>

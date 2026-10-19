@@ -11,9 +11,10 @@ import AddMemoryModal from './components/AddMemoryModal';
 import JourneyMap from './components/JourneyMap';
 import CaregiverPortal from './components/CaregiverPortal';
 import ProfileSettingsModal from './components/ProfileSettingsModal';
+import RoutineCalendar from './components/RoutineCalendar';
 import { DEFAULT_FEATURES } from './utils/constants';
-import { getMemories, getPeople, getOrientation } from './services/api';
-import { Heart } from 'lucide-react';
+import { getMemories, getPeople, getOrientation, getDueReminders, dismissReminder } from './services/api';
+import { Heart, Bell, X as CloseIcon } from 'lucide-react';
 
 function App() {
   const [mode, setMode] = useState('patient'); // 'patient' or 'caregiver'
@@ -71,10 +72,72 @@ function App() {
     }
   };
 
+  // Due reminders polling state
+  const [activeReminders, setActiveReminders] = useState([]);
+
+  // Check for due reminders periodically
+  useEffect(() => {
+    let isMounted = true;
+    const checkReminders = async () => {
+      try {
+        const due = await getDueReminders();
+        if (isMounted && Array.isArray(due) && due.length > 0) {
+          setActiveReminders(due);
+          // Optional browser notification if granted
+          if (
+            typeof window !== 'undefined' &&
+            'Notification' in window &&
+            Notification.permission === 'granted'
+          ) {
+            due.forEach((rem) => {
+              try {
+                new Notification(`Reminder: ${rem.title || 'Memento Activity'}`, {
+                  body: `${rem.scheduled_time ? `${rem.scheduled_time} - ` : ''}${
+                    rem.description || 'Scheduled activity is due.'
+                  }`,
+                  icon: '/favicon.ico',
+                });
+              } catch (e) {
+                console.warn(e);
+              }
+            });
+          }
+        }
+      } catch (err) {
+        // Silently catch background polling errors
+      }
+    };
+
+    checkReminders();
+    const interval = setInterval(checkReminders, 45000); // 45 seconds polling
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, []);
+
+  const handleDismissReminder = async (remId) => {
+    try {
+      await dismissReminder(remId);
+      setActiveReminders((prev) => prev.filter((r) => r.id !== remId));
+    } catch (err) {
+      console.error('Error dismissing reminder:', err);
+    }
+  };
+
   // Ensure active tab is allowed under enabledFeatures
   useEffect(() => {
     if (mode === 'patient' && enabledFeatures[activeTab] === false) {
-      const allowedOrder = ['today', 'memories', 'people', 'journey', 'scanner', 'companion', 'games'];
+      const allowedOrder = [
+        'today',
+        'calendar',
+        'memories',
+        'people',
+        'journey',
+        'scanner',
+        'companion',
+        'games',
+      ];
       const nextTab = allowedOrder.find((tab) => enabledFeatures[tab] !== false) || 'today';
       setActiveTab(nextTab);
     }
@@ -160,6 +223,14 @@ function App() {
                 onNavigateTab={setActiveTab}
                 onOpenGrounding={() => setIsGroundingOpen(true)}
                 voiceEnabled={voiceEnabled}
+              />
+            )}
+
+            {activeTab === 'calendar' && (
+              <RoutineCalendar
+                patientName={orientation?.preferred_name || null}
+                mode={mode}
+                onAskMementoQuestion={() => setActiveTab('companion')}
               />
             )}
 
@@ -278,6 +349,52 @@ function App() {
           await loadAllData();
         }}
       />
+
+      {/* Floating In-App Reminders Banner */}
+      {activeReminders.length > 0 && (
+        <aside
+          aria-label="Pending Schedule Reminders"
+          className="fixed bottom-6 right-6 z-50 max-w-sm w-full space-y-2 pointer-events-auto"
+        >
+          {activeReminders.map((rem) => (
+            <div
+              key={rem.id}
+              className="bg-white/95 backdrop-blur-md border-2 border-amber-400 p-4 rounded-3xl shadow-2xl flex items-start justify-between gap-3 animate-fade-in"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Bell className="w-5 h-5 text-amber-600 animate-pulse" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-rose-600 block">
+                    {rem.scheduled_time || 'Schedule Reminder'}
+                  </span>
+                  <h4 className="font-bold text-slate-900 text-sm">{rem.title}</h4>
+                  {rem.description && (
+                    <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">{rem.description}</p>
+                  )}
+                  <button
+                    onClick={() => {
+                      setActiveTab('calendar');
+                      handleDismissReminder(rem.id);
+                    }}
+                    className="text-xs font-bold text-amber-700 hover:underline mt-1.5 inline-block"
+                  >
+                    View on Calendar →
+                  </button>
+                </div>
+              </div>
+              <button
+                onClick={() => handleDismissReminder(rem.id)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0"
+                title="Dismiss reminder"
+              >
+                <CloseIcon className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </aside>
+      )}
     </div>
   );
 }

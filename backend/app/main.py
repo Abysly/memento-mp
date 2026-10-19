@@ -12,7 +12,7 @@ from app.core.database import engine, Base, SessionLocal
 import app.models # Register all SQLAlchemy models
 from app.seed_data import seed_database
 from app.services.face_service import face_service
-from app.api.v1.endpoints import memories, people, faces, orientation, companion, locations, medications
+from app.api.v1.endpoints import memories, people, faces, orientation, companion, locations, medications, calendar
 
 def run_migrations():
     """Ensures newly added columns are present in existing SQLite tables."""
@@ -67,6 +67,34 @@ def run_migrations():
                     cursor.execute("ALTER TABLE medications ADD COLUMN patient_id INTEGER")
                 if "user_id" not in med_cols:
                     cursor.execute("ALTER TABLE medications ADD COLUMN user_id VARCHAR(50) DEFAULT 'eleanor'")
+
+            # Migrate daily_routines columns
+            cursor.execute("PRAGMA table_info(daily_routines)")
+            routine_res = cursor.fetchall()
+            routine_cols = [row[1] for row in routine_res]
+            if routine_cols:
+                if "duration_minutes" not in routine_cols:
+                    cursor.execute("ALTER TABLE daily_routines ADD COLUMN duration_minutes INTEGER DEFAULT 30")
+                if "category" not in routine_cols:
+                    cursor.execute("ALTER TABLE daily_routines ADD COLUMN category VARCHAR(50) DEFAULT 'general'")
+                if "is_enabled" not in routine_cols:
+                    cursor.execute("ALTER TABLE daily_routines ADD COLUMN is_enabled BOOLEAN DEFAULT 1")
+                if "reminder_enabled" not in routine_cols:
+                    cursor.execute("ALTER TABLE daily_routines ADD COLUMN reminder_enabled BOOLEAN DEFAULT 0")
+                if "reminder_minutes_before" not in routine_cols:
+                    cursor.execute("ALTER TABLE daily_routines ADD COLUMN reminder_minutes_before INTEGER DEFAULT 15")
+                if "linked_person_id" not in routine_cols:
+                    cursor.execute("ALTER TABLE daily_routines ADD COLUMN linked_person_id INTEGER")
+                if "linked_medication_id" not in routine_cols:
+                    cursor.execute("ALTER TABLE daily_routines ADD COLUMN linked_medication_id INTEGER")
+                if "linked_memory_id" not in routine_cols:
+                    cursor.execute("ALTER TABLE daily_routines ADD COLUMN linked_memory_id INTEGER")
+                if "created_by" not in routine_cols:
+                    cursor.execute("ALTER TABLE daily_routines ADD COLUMN created_by VARCHAR(50) DEFAULT 'caregiver'")
+                if "created_at" not in routine_cols:
+                    cursor.execute("ALTER TABLE daily_routines ADD COLUMN created_at DATETIME")
+                if "updated_at" not in routine_cols:
+                    cursor.execute("ALTER TABLE daily_routines ADD COLUMN updated_at DATETIME")
 
             conn.connection.commit()
         except Exception as e:
@@ -127,6 +155,7 @@ app.include_router(orientation.router, prefix="/api/v1")
 app.include_router(companion.router, prefix="/api/v1")
 app.include_router(locations.router, prefix="/api/v1")
 app.include_router(medications.router, prefix="/api/v1")
+app.include_router(calendar.router, prefix="/api/v1")
 
 @app.get("/")
 def read_root():

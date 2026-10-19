@@ -1,5 +1,6 @@
 export const DEFAULT_FEATURES = {
   today: true,
+  calendar: true,
   memories: true,
   people: true,
   journey: true,

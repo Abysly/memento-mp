@@ -213,3 +213,96 @@ export const deleteMedication = async (id) => {
   const response = await API.delete(`/medications/${id}`);
   return response.data;
 };
+
+// --- Routine & Calendar ---
+export const getCalendarRoutines = async () => {
+  const response = await API.get('/calendar/routines');
+  return response.data;
+};
+
+export const createCalendarRoutine = async (routineData) => {
+  const response = await API.post('/calendar/routines', routineData);
+  return response.data;
+};
+
+export const updateCalendarRoutine = async (id, routineData) => {
+  const response = await API.put(`/calendar/routines/${id}`, routineData);
+  return response.data;
+};
+
+export const deleteCalendarRoutine = async (id) => {
+  const response = await API.delete(`/calendar/routines/${id}`);
+  return response.data;
+};
+
+export const reorderCalendarRoutines = async (routineIds) => {
+  const response = await API.post('/calendar/routines/reorder', { routine_ids: routineIds });
+  return response.data;
+};
+
+export const toggleCalendarRoutineEnabled = async (id) => {
+  const response = await API.post(`/calendar/routines/${id}/toggle-enabled`);
+  return response.data;
+};
+
+export const createRoutineException = async (id, dateStr, exceptionData) => {
+  const response = await API.post(`/calendar/routines/${id}/exception`, exceptionData, {
+    params: { date_str: dateStr },
+  });
+  return response.data;
+};
+
+export const deleteRoutineException = async (id, dateStr) => {
+  const response = await API.delete(`/calendar/routines/${id}/exception/${dateStr}`);
+  return response.data;
+};
+
+export const getCalendarEvents = async (params = {}) => {
+  const response = await API.get('/calendar/events', { params });
+  return response.data;
+};
+
+export const createCalendarEvent = async (eventData) => {
+  const response = await API.post('/calendar/events', eventData);
+  return response.data;
+};
+
+export const getCalendarEventDetail = async (id) => {
+  const response = await API.get(`/calendar/events/${id}`);
+  return response.data;
+};
+
+export const updateCalendarEvent = async (id, eventData) => {
+  const response = await API.put(`/calendar/events/${id}`, eventData);
+  return response.data;
+};
+
+export const deleteCalendarEvent = async (id) => {
+  const response = await API.delete(`/calendar/events/${id}`);
+  return response.data;
+};
+
+export const getMergedSchedule = async (dateStr) => {
+  const response = await API.get('/calendar/schedule', { params: { date: dateStr } });
+  return response.data;
+};
+
+export const getDueReminders = async () => {
+  const response = await API.get('/calendar/reminders/due');
+  return response.data;
+};
+
+export const getAllReminders = async (status = 'pending') => {
+  const response = await API.get('/calendar/reminders', { params: { status } });
+  return response.data;
+};
+
+export const deliverReminder = async (id) => {
+  const response = await API.post(`/calendar/reminders/${id}/deliver`);
+  return response.data;
+};
+
+export const dismissReminder = async (id) => {
+  const response = await API.post(`/calendar/reminders/${id}/dismiss`);
+  return response.data;
+};
