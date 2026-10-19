@@ -259,27 +259,33 @@ export default function MemoryTimeline({
       {timeAnchorGroups.length === 0 ? (
         <div className="bg-white rounded-3xl p-12 text-center border border-dashed border-slate-300 max-w-lg mx-auto">
           <span className="text-5xl mb-3 block">🌸</span>
-          <h3 className="text-2xl font-bold text-slate-800 font-serif-warm">No Memories Found</h3>
+          <h3 className="text-2xl font-bold text-slate-800 font-serif-warm">
+            {memories.length === 0 ? 'No memories have been added yet.' : 'No Memories Found'}
+          </h3>
           <p className="text-slate-500 text-sm mt-1 mb-6">
-            Try clearing your search or category filter.
+            {memories.length === 0
+              ? 'Add your first memory to get started.'
+              : 'Try clearing your search or category filter.'}
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-            <button
-              onClick={() => {
-                setSearchQuery('');
-                setSelectedCategory('All');
-              }}
-              className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm transition"
-            >
-              Show All Memories
-            </button>
+            {memories.length > 0 && (
+              <button
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedCategory('All');
+                }}
+                className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm transition"
+              >
+                Show All Memories
+              </button>
+            )}
             {onOpenAddModal && (
               <button
                 onClick={onOpenAddModal}
                 className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2"
               >
                 <PlusCircle className="w-4 h-4" />
-                <span>Add a Memory</span>
+                <span>Add Your First Memory</span>
               </button>
             )}
           </div>

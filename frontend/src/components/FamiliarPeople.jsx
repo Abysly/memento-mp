@@ -16,7 +16,7 @@ import { formatImageUrl, getFamilyTree } from '../services/api';
 import { speakText, stopSpeech } from '../utils/speech';
 import FamilyTreeGraph from './FamilyTreeGraph';
 
-export default function FamiliarPeople({ people = [], onFilterMemoriesByPerson }) {
+export default function FamiliarPeople({ people = [], patientProfile, onFilterMemoriesByPerson }) {
   const [speakingPersonId, setSpeakingPersonId] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeView, setActiveView] = useState('tree'); // 'tree' | 'grid'
@@ -119,11 +119,22 @@ export default function FamiliarPeople({ people = [], onFilterMemoriesByPerson }
         </div>
       </div>
 
-      {/* Main View: Interactive Family Tree OR Cards Grid */}
-      {activeView === 'tree' ? (
+      {/* Main View: Empty state OR Interactive Family Tree OR Cards Grid */}
+      {people.length === 0 ? (
+        <div className="bg-white rounded-3xl p-12 text-center border border-dashed border-slate-300 max-w-lg mx-auto space-y-3">
+          <div className="w-16 h-16 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center mx-auto mb-2">
+            <Users className="w-8 h-8" />
+          </div>
+          <h3 className="text-2xl font-bold text-slate-800 font-serif-warm">No people have been added yet.</h3>
+          <p className="text-slate-500 text-sm">
+            Family members and loved ones added by your caregiver will appear here in your family tree and care circle.
+          </p>
+        </div>
+      ) : activeView === 'tree' ? (
         <FamilyTreeGraph
           people={people}
           treeData={treeData}
+          patientProfile={patientProfile}
           onFilterMemoriesByPerson={onFilterMemoriesByPerson}
         />
       ) : (
@@ -157,6 +168,11 @@ export default function FamiliarPeople({ people = [], onFilterMemoriesByPerson }
                   <h3 className="text-xl font-bold text-slate-900 font-serif-warm truncate">
                     {person.name}
                   </h3>
+                  {(person.gender || person.age) && (
+                    <div className="inline-block text-[11px] font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md">
+                      {person.gender}{person.gender && person.age ? ' • ' : ''}{person.age ? `${person.age} yrs` : ''}
+                    </div>
+                  )}
                   {person.last_seen && (
                     <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
                       <Calendar className="w-3.5 h-3.5 text-emerald-600 shrink-0" />

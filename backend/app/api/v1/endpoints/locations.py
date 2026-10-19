@@ -36,21 +36,9 @@ def haversine_distance_meters(lat1: float, lon1: float, lat2: float, lon2: float
     c = 2.0 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
     return R * c
 
-def get_or_create_home_geofence(db: Session, user_id: str = "eleanor") -> Geofence:
-    geofence = db.query(Geofence).filter(Geofence.user_id == user_id, Geofence.is_active == True).first()
-    if not geofence:
-        geofence = Geofence(
-            user_id=user_id,
-            center_latitude=DEFAULT_HOME_LAT,
-            center_longitude=DEFAULT_HOME_LNG,
-            radius_meters=DEFAULT_RADIUS,
-            zone_name="Home - Maplewood Cottage",
-            is_active=True,
-        )
-        db.add(geofence)
-        db.commit()
-        db.refresh(geofence)
-    return geofence
+def get_home_geofence(db: Session, user_id: str = "eleanor") -> Optional[Geofence]:
+    """Retrieves active Safe-Zone Geofence perimeter settings without creating fake records."""
+    return db.query(Geofence).filter(Geofence.user_id == user_id, Geofence.is_active == True).first()
 
 @router.post("/log", response_model=LocationResponse)
 def log_location(loc_in: LocationCreate, db: Session = Depends(get_db)):
@@ -73,7 +61,7 @@ def get_current_location_and_status(user_id: str = "eleanor", db: Session = Depe
     Returns latest GPS location, distance from Home geofence,
     and safe-zone breach alert status for caregivers.
     """
-    home = get_or_create_home_geofence(db, user_id)
+    home = get_home_geofence(db, user_id)
     latest_loc = (
         db.query(Location)
         .filter(Location.user_id == user_id)
@@ -81,16 +69,24 @@ def get_current_location_and_status(user_id: str = "eleanor", db: Session = Depe
         .first()
     )
 
+    if not home:
+        return SafeZoneStatusResponse(
+            current_location=LocationResponse.model_validate(latest_loc) if latest_loc else None,
+            home_geofence=None,
+            distance_meters=0.0,
+            is_breached=False,
+            status_level="safe",
+            alert_message="No current location or safe-zone perimeter is configured yet." if not latest_loc else f"Current position logged at {latest_loc.address or 'coordinates'}.",
+        )
+
     if not latest_loc:
-        # Fallback to home position if no GPS points recorded yet
-        dist = 0.0
         return SafeZoneStatusResponse(
             current_location=None,
             home_geofence=GeofenceResponse.model_validate(home),
             distance_meters=0.0,
             is_breached=False,
             status_level="safe",
-            alert_message=f"Safe inside {home.zone_name}.",
+            alert_message=f"Safe zone centered at {home.zone_name}. No current GPS coordinates recorded yet.",
         )
 
     dist = haversine_distance_meters(
@@ -102,7 +98,7 @@ def get_current_location_and_status(user_id: str = "eleanor", db: Session = Depe
     if is_breached:
         excess = int(dist - home.radius_meters)
         status_level = "breach"
-        alert_message = f"⚠️ PERIMETER BREACH: Eleanor is {int(dist)}m from home ({excess}m outside {home.zone_name} perimeter)!"
+        alert_message = f"⚠️ PERIMETER BREACH: Patient is {int(dist)}m from home ({excess}m outside {home.zone_name} perimeter)!"
     elif dist > (home.radius_meters * 0.8):
         status_level = "warning"
         alert_message = f"Approaching perimeter edge ({int(dist)}m from home center)."
@@ -183,20 +179,34 @@ def clear_location_history(
     db.commit()
     return {"status": "cleared", "deleted_count": deleted_count, "date": date}
 
-@router.get("/geofence", response_model=GeofenceResponse)
+@router.get("/geofence", response_model=Optional[GeofenceResponse])
 def get_geofence(user_id: str = "eleanor", db: Session = Depends(get_db)):
     """Retrieves active Safe-Zone Geofence perimeter settings."""
-    return get_or_create_home_geofence(db, user_id)
+    return get_home_geofence(db, user_id)
 
 @router.post("/geofence", response_model=GeofenceResponse)
 def update_geofence(geo_in: GeofenceCreate, db: Session = Depends(get_db)):
     """Updates Safe-Zone Geofence center point and radius."""
-    geofence = get_or_create_home_geofence(db, geo_in.user_id or "eleanor")
-    geofence.center_latitude = geo_in.center_latitude
-    geofence.center_longitude = geo_in.center_longitude
-    geofence.radius_meters = geo_in.radius_meters
-    geofence.zone_name = geo_in.zone_name
-    geofence.is_active = geo_in.is_active
+    user_id = geo_in.user_id or "eleanor"
+    geofence = get_home_geofence(db, user_id)
+    if not geofence:
+        geofence = Geofence(
+            user_id=user_id,
+            center_latitude=geo_in.center_latitude,
+            center_longitude=geo_in.center_longitude,
+            radius_meters=geo_in.radius_meters,
+            zone_name=geo_in.zone_name or "Home",
+            is_active=geo_in.is_active if geo_in.is_active is not None else True,
+        )
+        db.add(geofence)
+    else:
+        geofence.center_latitude = geo_in.center_latitude
+        geofence.center_longitude = geo_in.center_longitude
+        geofence.radius_meters = geo_in.radius_meters
+        if geo_in.zone_name:
+            geofence.zone_name = geo_in.zone_name
+        if geo_in.is_active is not None:
+            geofence.is_active = geo_in.is_active
     db.commit()
     db.refresh(geofence)
     return geofence
@@ -206,9 +216,14 @@ def get_return_home_route(user_id: str = "eleanor", db: Session = Depends(get_db
     """
     Instant Visual Return-Home Navigation:
     Generates direct walking route coordinates and visual guidance
-    from Eleanor's current position back to Home.
+    from current position back to Home.
     """
-    home = get_or_create_home_geofence(db, user_id)
+    home = get_home_geofence(db, user_id)
+    if not home:
+        raise HTTPException(
+            status_code=404,
+            detail="No home safe-zone geofence configured yet.",
+        )
     latest_loc = (
         db.query(Location)
         .filter(Location.user_id == user_id)
@@ -217,11 +232,13 @@ def get_return_home_route(user_id: str = "eleanor", db: Session = Depends(get_db
     )
 
     if not latest_loc:
-        cur_lat, cur_lng = home.center_latitude + 0.005, home.center_longitude + 0.005
-        cur_addr = "Near Maplewood Garden"
-    else:
-        cur_lat, cur_lng = latest_loc.latitude, latest_loc.longitude
-        cur_addr = latest_loc.address or "Current Location"
+        raise HTTPException(
+            status_code=404,
+            detail="No current location recorded yet.",
+        )
+
+    cur_lat, cur_lng = latest_loc.latitude, latest_loc.longitude
+    cur_addr = latest_loc.address or "Current Location"
 
     home_lat, home_lng = home.center_latitude, home.center_longitude
     dist = haversine_distance_meters(cur_lat, cur_lng, home_lat, home_lng)
@@ -251,7 +268,7 @@ def get_return_home_route(user_id: str = "eleanor", db: Session = Depends(get_db
                 ReturnRoutePoint(
                     latitude=p_lat,
                     longitude=p_lng,
-                    step_label="Follow the calm tree-lined sidewalk toward Maplewood Cottage",
+                    step_label=f"Follow the walking path toward {home.zone_name}",
                 )
             )
 

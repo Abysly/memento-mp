@@ -12,6 +12,20 @@ from app.schemas.orientation import (
     PatientProfileResponse,
 )
 
+from typing import List, Optional
+
+def calculate_age_from_dob(dob_str: Optional[str]) -> Optional[int]:
+    if not dob_str:
+        return None
+    try:
+        clean = dob_str.strip()[:10]
+        dob = datetime.strptime(clean, "%Y-%m-%d").date()
+        today = datetime.utcnow().date()
+        age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+        return age if age >= 0 else None
+    except Exception:
+        return None
+
 router = APIRouter(prefix="/orientation", tags=["orientation"])
 
 def get_time_of_day(hour: int) -> str:
@@ -34,27 +48,49 @@ def get_orientation(db: Session = Depends(get_db)):
             db.commit()
             db.refresh(profile)
 
-    if not profile:
-        profile = PatientProfile(is_active=True)
-        db.add(profile)
-        db.commit()
-        db.refresh(profile)
-
     now = datetime.now()
     routines = db.query(DailyRoutine).order_by(DailyRoutine.order).all()
+
+    if not profile:
+        return {
+            "id": None,
+            "patient_name": None,
+            "preferred_name": None,
+            "gender": None,
+            "date_of_birth": None,
+            "age": None,
+            "avatar_url": None,
+            "home_address": None,
+            "room_details": None,
+            "emergency_contact_name": None,
+            "emergency_contact_phone": None,
+            "emergency_contact_relation": None,
+            "caregiver_note": None,
+            "diagnosis_stage": None,
+            "is_active": False,
+            "enabled_features": None,
+            "date_display": now.strftime("%A, %B %d, %Y"),
+            "time_display": now.strftime("%I:%M %p"),
+            "day_of_week": now.strftime("%A"),
+            "time_of_day": get_time_of_day(now.hour),
+            "routines": routines
+        }
 
     return {
         "id": profile.id,
         "patient_name": profile.full_name,
         "preferred_name": profile.preferred_name,
+        "gender": profile.gender,
+        "date_of_birth": profile.date_of_birth,
+        "age": profile.age,
         "avatar_url": profile.avatar_url,
         "home_address": profile.home_address,
         "room_details": profile.room_details,
         "emergency_contact_name": profile.emergency_contact_name,
         "emergency_contact_phone": profile.emergency_contact_phone,
-        "emergency_contact_relation": profile.emergency_contact_relation or "Daughter",
+        "emergency_contact_relation": profile.emergency_contact_relation,
         "caregiver_note": profile.caregiver_note,
-        "diagnosis_stage": profile.diagnosis_stage or "Mild Cognitive Impairment",
+        "diagnosis_stage": profile.diagnosis_stage,
         "is_active": profile.is_active,
         "enabled_features": profile.enabled_features,
         "date_display": now.strftime("%A, %B %d, %Y"),
@@ -74,17 +110,22 @@ def create_profile(profile_in: PatientProfileCreate, db: Session = Depends(get_d
         db.query(PatientProfile).update({PatientProfile.is_active: False})
         db.commit()
 
+    computed_age = profile_in.age if profile_in.age is not None else calculate_age_from_dob(profile_in.date_of_birth)
+
     profile = PatientProfile(
         full_name=profile_in.full_name,
         preferred_name=profile_in.preferred_name,
-        home_address=profile_in.home_address or "Maplewood Cottage, Room 14B, Seattle, WA",
-        room_details=profile_in.room_details or "Corner room overlooking the garden",
-        emergency_contact_name=profile_in.emergency_contact_name or "Family Member",
-        emergency_contact_phone=profile_in.emergency_contact_phone or "(555) 234-5678",
-        emergency_contact_relation=profile_in.emergency_contact_relation or "Caregiver",
-        caregiver_note=profile_in.caregiver_note or f"Good day {profile_in.preferred_name}! You are safe, loved, and at home.",
-        avatar_url=profile_in.avatar_url or "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80",
-        diagnosis_stage=profile_in.diagnosis_stage or "Mild Cognitive Impairment",
+        gender=profile_in.gender,
+        date_of_birth=profile_in.date_of_birth,
+        age=computed_age,
+        home_address=profile_in.home_address,
+        room_details=profile_in.room_details,
+        emergency_contact_name=profile_in.emergency_contact_name,
+        emergency_contact_phone=profile_in.emergency_contact_phone,
+        emergency_contact_relation=profile_in.emergency_contact_relation,
+        caregiver_note=profile_in.caregiver_note,
+        avatar_url=profile_in.avatar_url,
+        diagnosis_stage=profile_in.diagnosis_stage,
         is_active=profile_in.is_active if profile_in.is_active is not None else False,
         enabled_features=profile_in.enabled_features or '{"today":true,"memories":true,"people":true,"journey":true,"scanner":true,"companion":true,"games":true,"addMemory":true,"voice":true,"reassurance":true}'
     )
@@ -110,6 +151,11 @@ def update_profile(profile_id: int, profile_in: PatientProfileUpdate, db: Sessio
         db.query(PatientProfile).filter(PatientProfile.id != profile_id).update({PatientProfile.is_active: False})
 
     update_data = profile_in.model_dump(exclude_unset=True)
+
+    # Auto-calculate age if date_of_birth changed and age not explicitly given
+    if "date_of_birth" in update_data and ("age" not in update_data or update_data["age"] is None):
+        update_data["age"] = calculate_age_from_dob(update_data["date_of_birth"])
+
     for field, value in update_data.items():
         setattr(profile, field, value)
 

@@ -76,6 +76,7 @@ export default function AddMemoryModal({
   onClose,
   onMemoryAdded,
   people = [],
+  patientName = null,
 }) {
   const [title, setTitle] = useState('');
   const [anecdote, setAnecdote] = useState('');
@@ -432,7 +433,7 @@ export default function AddMemoryModal({
         emotions: selectedEmotions.join(', '),
       });
 
-      setSuccessMessage(`"${title}" has been lovingly saved to Eleanor's Vault!`);
+      setSuccessMessage(`"${title}" has been lovingly saved to the Memory Vault!`);
 
       // Reset form states
       setTitle('');
@@ -492,10 +493,10 @@ export default function AddMemoryModal({
             id="modal-headline"
             className="text-2xl sm:text-3xl font-extrabold font-serif-warm text-slate-900 tracking-tight"
           >
-            Add to Eleanor's Memory Vault
+            Add to {patientName ? `${patientName}'s Memory Vault` : 'Memory Vault'}
           </h2>
           <p className="text-sm text-slate-500 font-medium">
-            Save comforting photos, loved ones' authentic voices, and stories that Eleanor can revisit whenever she needs reassurance.
+            Save comforting photos, loved ones' authentic voices, and stories to revisit whenever reassurance is needed.
           </p>
         </div>
 
@@ -876,7 +877,7 @@ export default function AddMemoryModal({
                     <span>Voice to Memory (Speech-to-Text & Audio Vault)</span>
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Speak your memory aloud or attach a voice note of a loved one for Eleanor to hear.
+                    Speak your memory aloud or attach a voice note of a loved one to hear.
                   </p>
                 </div>
 
@@ -994,7 +995,7 @@ export default function AddMemoryModal({
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-500">
-                        Eleanor can tap to hear your real voice recounting this memory!
+                        Tap anytime to hear this authentic voice recording!
                       </p>
                     </div>
                   </div>
@@ -1097,7 +1098,7 @@ export default function AddMemoryModal({
                 rows={3}
                 value={aiStory}
                 onChange={(e) => setAiStory(e.target.value)}
-                placeholder="Click 'Generate AI Story' to let Memento compose a soothing, therapeutic retelling, or write your own gentle story for Eleanor..."
+                placeholder="Click 'Generate AI Story' to let Memento compose a soothing retelling, or write your own gentle story..."
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm font-serif-warm leading-relaxed bg-white"
               />
             </div>

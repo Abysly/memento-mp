@@ -15,6 +15,14 @@ from app.models.orientation import PatientProfile, DailyRoutine
 from app.models.medication import Medication, MedicationLog
 from app.models.location import Location, Geofence
 from app.schemas.companion import CompanionChatResponse
+from app.services.medication_safety import (
+    analyze_medication_query,
+    build_medication_safety_instructions,
+    validate_and_sanitize_response,
+    generate_safe_offline_medication_response,
+    get_active_patient_medications,
+    MedicationQueryAnalysis,
+)
 
 load_dotenv()
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -59,25 +67,31 @@ class CompanionService:
         Locations & Safe Geofences, Cherished Memories, and Daily Routines.
         """
         # 1. Patient Profile
-        profile = db.query(PatientProfile).first()
-        patient_name = profile.preferred_name if profile and profile.preferred_name else "Eleanor"
-        full_name = profile.full_name if profile and profile.full_name else "Eleanor Vance"
-        home_address = profile.home_address if profile and profile.home_address else "Maplewood Cottage, Room 14B, Seattle, WA"
-        room_details = profile.room_details if profile and profile.room_details else "Corner room overlooking maple tree and bird feeder"
-        emergency_name = profile.emergency_contact_name if profile and profile.emergency_contact_name else "Sarah Vance"
-        emergency_phone = profile.emergency_contact_phone if profile and profile.emergency_contact_phone else "(555) 234-5678"
-        emergency_relation = profile.emergency_contact_relation if profile and profile.emergency_contact_relation else "Daughter"
-        caregiver_note = profile.caregiver_note if profile and profile.caregiver_note else "Sarah is coming to visit at 2:00 PM with your favorite chamomile tea."
-        diagnosis_stage = profile.diagnosis_stage if profile and profile.diagnosis_stage else "Mild Cognitive Impairment"
+        profile = db.query(PatientProfile).filter(PatientProfile.is_active == True).first()
+        if not profile:
+            profile = db.query(PatientProfile).first()
+
+        patient_name = profile.preferred_name if profile and profile.preferred_name else None
+        full_name = profile.full_name if profile and profile.full_name else patient_name
+        gender = profile.gender if profile and profile.gender else None
+        date_of_birth = profile.date_of_birth if profile and profile.date_of_birth else None
+        age = profile.age if profile and profile.age is not None else None
+        home_address = profile.home_address if profile and profile.home_address else None
+        room_details = profile.room_details if profile and profile.room_details else None
+        emergency_name = profile.emergency_contact_name if profile and profile.emergency_contact_name else None
+        emergency_phone = profile.emergency_contact_phone if profile and profile.emergency_contact_phone else None
+        emergency_relation = profile.emergency_contact_relation if profile and profile.emergency_contact_relation else None
+        caregiver_note = profile.caregiver_note if profile and profile.caregiver_note else None
+        diagnosis_stage = profile.diagnosis_stage if profile and profile.diagnosis_stage else None
 
         # 2. Locations & Safe Zones
         geofence = db.query(Geofence).filter(Geofence.is_active == True).first()
-        safe_zone_name = geofence.zone_name if geofence else "Home - Maplewood Cottage, Seattle"
-        safe_radius = f"{int(geofence.radius_meters)} meters" if geofence else "600 meters"
+        safe_zone_name = geofence.zone_name if geofence else None
+        safe_radius = f"{int(geofence.radius_meters)} meters" if geofence else None
 
         latest_location = db.query(Location).order_by(Location.timestamp.desc()).first()
-        current_location_name = latest_location.address if latest_location and latest_location.address else "Sunlit Porch, Maplewood Cottage"
-        current_time_str = latest_location.timestamp.strftime("%I:%M %p") if latest_location and latest_location.timestamp else "Recently"
+        current_location_name = latest_location.address if latest_location and latest_location.address else None
+        current_time_str = latest_location.timestamp.strftime("%I:%M %p") if latest_location and latest_location.timestamp else None
 
         recent_locations = (
             db.query(Location)
@@ -87,8 +101,8 @@ class CompanionService:
         )
         recent_locations_chronological = list(reversed(recent_locations))
 
-        # 3. Medications & Adherence
-        medications = db.query(Medication).filter(Medication.is_active == True).order_by(Medication.id.asc()).all()
+        # 3. Medications & Adherence (Strict patient isolation and verification)
+        medications = get_active_patient_medications(db, profile)
         today_str = datetime.utcnow().strftime("%Y-%m-%d")
         logs = db.query(MedicationLog).filter(MedicationLog.date_str == today_str).all()
         log_map = {log.medication_id: log for log in logs if log.status == "taken"}
@@ -115,62 +129,68 @@ class CompanionService:
         all_tag_strings: List[str] = []
 
         # Profile Tags
-        categories["profile"].append({
-            "tag": f"Patient: {full_name} ({patient_name})",
-            "type": "profile",
-            "details": f"Diagnosis: {diagnosis_stage} | Home: {home_address} ({room_details})"
-        })
-        categories["profile"].append({
-            "tag": f"Primary Contact: {emergency_name} ({emergency_relation})",
-            "type": "profile",
-            "details": f"Phone: {emergency_phone} | Status: Very close by and attentive"
-        })
-        categories["profile"].append({
-            "tag": "Caregiver Daily Note",
-            "type": "profile",
-            "details": caregiver_note
-        })
-        all_tag_strings.extend([
-            f"Patient: {patient_name}",
-            f"Safe Home: {home_address}",
-            f"Emergency Contact: {emergency_name} ({emergency_relation})"
-        ])
+        if profile:
+            categories["profile"].append({
+                "tag": f"Patient: {full_name} ({patient_name or 'Patient'})",
+                "type": "profile",
+                "details": f"Diagnosis: {diagnosis_stage or 'Memory Support'} | Home: {home_address or 'Unspecified'} ({room_details or ''})"
+            })
+            if emergency_name:
+                categories["profile"].append({
+                    "tag": f"Primary Contact: {emergency_name} ({emergency_relation or 'Contact'})",
+                    "type": "profile",
+                    "details": f"Phone: {emergency_phone or 'Unlisted'} | Status: Active Care Contact"
+                })
+            if caregiver_note:
+                categories["profile"].append({
+                    "tag": "Caregiver Daily Note",
+                    "type": "profile",
+                    "details": caregiver_note
+                })
+            all_tag_strings.append(f"Patient: {patient_name or full_name}")
+            if home_address:
+                all_tag_strings.append(f"Safe Home: {home_address}")
+            if emergency_name:
+                all_tag_strings.append(f"Emergency Contact: {emergency_name} ({emergency_relation or 'Contact'})")
 
         # Location Tags
-        categories["locations"].append({
-            "tag": f"Current Location: {current_location_name}",
-            "type": "location",
-            "details": f"Status: Safe inside monitored area (Updated: {current_time_str})"
-        })
-        categories["locations"].append({
-            "tag": f"Safe Geofence: {safe_zone_name}",
-            "type": "location",
-            "details": f"Safe Zone Boundary: {safe_radius} around home base"
-        })
-        if recent_locations_chronological:
-            places_summary = " -> ".join([loc.address or "Scenic Spot" for loc in recent_locations_chronological])
+        if current_location_name:
             categories["locations"].append({
-                "tag": "Recent Journey Stops",
+                "tag": f"Current Location: {current_location_name}",
                 "type": "location",
-                "details": places_summary
+                "details": f"Status: Inside monitored area (Updated: {current_time_str or 'Recently'})"
             })
-        all_tag_strings.extend([
-            f"Location: {current_location_name}",
-            f"Safe Zone: {safe_zone_name}",
-            "Home Safe Area: Maplewood Cottage"
-        ])
+            all_tag_strings.append(f"Location: {current_location_name}")
+        if safe_zone_name:
+            categories["locations"].append({
+                "tag": f"Safe Geofence: {safe_zone_name}",
+                "type": "location",
+                "details": f"Safe Zone Boundary: {safe_radius or 'Active'} around home base"
+            })
+            all_tag_strings.append(f"Safe Zone: {safe_zone_name}")
+        if recent_locations_chronological:
+            valid_addrs = [loc.address for loc in recent_locations_chronological if loc.address]
+            if valid_addrs:
+                places_summary = " -> ".join(valid_addrs)
+                categories["locations"].append({
+                    "tag": "Recent Journey Stops",
+                    "type": "location",
+                    "details": places_summary
+                })
 
         # Medication Tags
-        doctor_name = "Dr. Linda Evans"
+        doctor_name = None
         med_summary_lines = []
+        pill_recognition_lines = []
         for m in medications:
             taken = m.id in log_map
-            status_text = "Taken" if taken else "Scheduled / Due"
-            pill_desc = f"{m.pill_color.capitalize()} {m.pill_type}" if m.pill_color and m.pill_type else "tablet"
-            doctor_name = m.prescribed_by or doctor_name
+            status_text = "CONFIRMED_TAKEN" if taken else "UNKNOWN (No dose log recorded for today)"
+            pill_desc = f"{m.pill_color.capitalize()} {m.pill_type}" if m.pill_color and m.pill_type else (m.pill_type or "tablet")
+            if m.prescribed_by and not doctor_name:
+                doctor_name = m.prescribed_by
             
-            tag_name = f"Medication: {m.name} ({m.dosage})"
-            details = f"{pill_desc} | For: {m.purpose} | Time: {m.time_of_day} at {m.scheduled_time} | Status: {status_text} | Prescribed by: {doctor_name}"
+            tag_name = f"Medication: {m.name} ({m.dosage or 'Dose Unrecorded'})"
+            details = f"{pill_desc} | For: {m.purpose or 'General health'} | Time: {m.time_of_day or 'Daily'} at {m.scheduled_time or 'Scheduled'} | Status: {status_text} | Prescribed by: {m.prescribed_by or 'Clinician'}"
             categories["medications"].append({
                 "tag": tag_name,
                 "type": "medication",
@@ -179,20 +199,34 @@ class CompanionService:
                 "status": status_text,
                 "details": details,
             })
-            all_tag_strings.append(f"{m.name} ({m.pill_color.capitalize()} Pill - {m.purpose})")
+            all_tag_strings.append(f"{m.name} ({m.pill_color.capitalize() if m.pill_color else 'Unknown appearance'} - {m.purpose or 'Regimen'})")
             med_summary_lines.append(
-                f'<tag type="medication" id="{m.id}" name="{m.name}" dose="{m.dosage}" pill="{pill_desc}" '
-                f'purpose="{m.purpose}" schedule="{m.time_of_day} ({m.scheduled_time})" '
-                f'with_food="{"Yes" if m.with_food else "No"}" instructions="{m.instructions or ""}" '
-                f'prescribed_by="{m.prescribed_by or "Dr. Linda Evans"}" status_today="{status_text}" />'
+                f'<tag type="medication" id="{m.id}" name="{m.name}" dose="{m.dosage or "UNKNOWN"}" '
+                f'pill_color="{m.pill_color or "UNKNOWN"}" pill_type="{m.pill_type or "tablet"}" '
+                f'purpose="{m.purpose or "UNKNOWN"}" schedule="{m.time_of_day or "Daily"} ({m.scheduled_time or "UNSPECIFIED"})" '
+                f'with_food="{"Yes" if m.with_food else "No"}" instructions="{m.instructions or "UNKNOWN"}" '
+                f'prescribed_by="{m.prescribed_by or "Clinician"}" today_adherence="{status_text}" />'
             )
+            if m.pill_color:
+                pill_recognition_lines.append(
+                    f'<pill color="{m.pill_color.lower()}" maps_to="{m.name} ({m.dosage or "Dose unrecorded"}) - {m.purpose or "Care"}" />'
+                )
 
-        categories["medications"].append({
-            "tag": f"Doctor: {doctor_name} (Primary Care Physician)",
-            "type": "doctor",
-            "details": f"Supervises care, monthly checkups, and prescribes Eleanor's daily health regimen."
-        })
-        all_tag_strings.append(f"Doctor: {doctor_name}")
+        if doctor_name:
+            categories["medications"].append({
+                "tag": f"Doctor: {doctor_name} (Prescribing Physician)",
+                "type": "doctor",
+                "details": f"Supervises care and prescribes {patient_name or 'patient'}'s medical regimen."
+            })
+            all_tag_strings.append(f"Doctor: {doctor_name}")
+
+        # Pill color index generated dynamically from verified records only
+        pill_index_xml = ""
+        if pill_recognition_lines:
+            pill_index_xml = f"""    <!-- Cross-Reference Pill Recognition (Strictly From Verified Database Records) -->
+    <pill_color_index>
+      {"      ".join(pill_recognition_lines)}
+    </pill_color_index>"""
 
         # Family & Care Circle Tags
         people_summary_lines = []
@@ -254,52 +288,92 @@ class CompanionService:
             )
 
         # Format Semantic XML Grounding Context for LLMs
-        recent_places_str = " -> ".join([loc.address for loc in recent_locations_chronological if loc.address]) or "Maplewood Cottage and surrounding gardens"
-        
-        xml_context = f"""<linked_knowledge_tags patient="{patient_name}">
-  <!-- PATIENT & HOME LIVING SPACE -->
+        recent_places_str = " -> ".join([loc.address for loc in recent_locations_chronological if loc.address])
+        xml_blocks = [f'<linked_knowledge_tags patient="{patient_name or "Unregistered User"}">']
+
+        if profile:
+            gender_attr = f' gender="{gender}"' if gender else ""
+            age_attr = f' age="{age} years old"' if age is not None else ""
+            dob_attr = f' date_of_birth="{date_of_birth}"' if date_of_birth else ""
+            xml_blocks.append(f"""  <!-- PATIENT & HOME LIVING SPACE -->
   <patient_identity>
-    <tag type="patient" preferred_name="{patient_name}" full_name="{full_name}" diagnosis="{diagnosis_stage}" />
-    <tag type="home" address="{home_address}" room="{room_details}" />
-    <tag type="primary_caregiver" name="{emergency_name}" relationship="{emergency_relation}" phone="{emergency_phone}" />
-    <tag type="caregiver_daily_note" note="{caregiver_note}" />
-  </patient_identity>
+    <tag type="patient" preferred_name="{patient_name or 'Unrecorded'}" full_name="{full_name or 'Unrecorded'}"{gender_attr}{age_attr}{dob_attr} diagnosis="{diagnosis_stage or 'Unrecorded'}" />
+    <tag type="home" address="{home_address or 'Unrecorded'}" room="{room_details or 'Unrecorded'}" />
+    <tag type="primary_caregiver" name="{emergency_name or 'Unrecorded'}" relationship="{emergency_relation or 'Unrecorded'}" phone="{emergency_phone or 'Unrecorded'}" />
+    <tag type="caregiver_daily_note" note="{caregiver_note or 'None'}" />
+  </patient_identity>""")
+        else:
+            xml_blocks.append("""  <!-- PATIENT & HOME LIVING SPACE -->
+  <patient_identity>
+    <notice>No patient profile has been created yet.</notice>
+  </patient_identity>""")
 
-  <!-- GEOLOCATION & GEOFENCE SAFETY -->
+        if current_location_name or safe_zone_name or recent_places_str:
+            loc_tags = []
+            if current_location_name:
+                loc_tags.append(f'<tag type="current_location" place="{current_location_name}" status="Monitored Zone" updated="{current_time_str or "Recently"}" />')
+            if safe_zone_name:
+                loc_tags.append(f'<tag type="safe_geofence" zone_name="{safe_zone_name}" radius="{safe_radius or "Unspecified"}" status="Active" />')
+            if recent_places_str:
+                loc_tags.append(f'<tag type="recent_journey" path="{recent_places_str}" />')
+            xml_blocks.append(f"""  <!-- GEOLOCATION & GEOFENCE SAFETY -->
   <safe_zones_and_location>
-    <tag type="current_location" place="{current_location_name}" status="Safe Inside Monitored Zone" updated="{current_time_str}" />
-    <tag type="safe_geofence" zone_name="{safe_zone_name}" radius="{safe_radius}" status="Active & Safe" />
-    <tag type="recent_journey" path="{recent_places_str}" />
-  </safe_zones_and_location>
+    {"    ".join(loc_tags)}
+  </safe_zones_and_location>""")
+        else:
+            xml_blocks.append("""  <!-- GEOLOCATION & GEOFENCE SAFETY -->
+  <safe_zones_and_location>
+    <notice>No location records or safe-zone geofence configured yet.</notice>
+  </safe_zones_and_location>""")
 
-  <!-- MEDICATIONS & CLINICAL CARE REGIMEN -->
+        if med_summary_lines:
+            doc_tag = f'<tag type="prescribing_physician" name="{doctor_name}" role="Physician" />\n    ' if doctor_name else ""
+            xml_blocks.append(f"""  <!-- MEDICATIONS & CLINICAL CARE REGIMEN -->
   <medications_and_health>
-    <tag type="prescribing_physician" name="{doctor_name}" role="Primary Care Physician" phone="(555) 998-0011" />
-    {"    ".join(med_summary_lines)}
-    <!-- Cross-Reference Pill Recognition -->
-    <pill_color_index>
-      <pill color="white" maps_to="Donepezil (Aricept) 10mg - Memory & Cognitive Clarity (Morning)" />
-      <pill color="blue" maps_to="Metoprolol Succinate 25mg - Heart & Blood Pressure Health (Morning)" />
-      <pill color="yellow/golden" maps_to="Vitamin D3 & Calcium 1000 IU - Bone Strength & Vitality (Afternoon)" />
-      <pill color="pink" maps_to="Magnesium Glycinate & Chamomile 200mg - Muscle Relaxation & Sleep (Bedtime)" />
-    </pill_color_index>
-  </medications_and_health>
+    {doc_tag}{"    ".join(med_summary_lines)}
+{pill_index_xml}
+  </medications_and_health>""")
+        else:
+            xml_blocks.append("""  <!-- MEDICATIONS & CLINICAL CARE REGIMEN -->
+  <medications_and_health>
+    <notice>No medications currently prescribed or recorded in the database.</notice>
+  </medications_and_health>""")
 
-  <!-- FAMILY TREE & IMPORTANT COMPANIONS -->
+        if people_summary_lines:
+            xml_blocks.append(f"""  <!-- FAMILY TREE & IMPORTANT COMPANIONS -->
   <family_and_care_circle>
     {"    ".join(people_summary_lines)}
-  </family_and_care_circle>
+  </family_and_care_circle>""")
+        else:
+            xml_blocks.append("""  <!-- FAMILY TREE & IMPORTANT COMPANIONS -->
+  <family_and_care_circle>
+    <notice>No family members or care companions added yet.</notice>
+  </family_and_care_circle>""")
 
-  <!-- TODAY'S SCHEDULE & ROUTINE -->
+        if routine_summary_lines:
+            xml_blocks.append(f"""  <!-- TODAY'S SCHEDULE & ROUTINE -->
   <daily_schedule>
     {"    ".join(routine_summary_lines)}
-  </daily_schedule>
+  </daily_schedule>""")
+        else:
+            xml_blocks.append("""  <!-- TODAY'S SCHEDULE & ROUTINE -->
+  <daily_schedule>
+    <notice>No daily routines scheduled yet.</notice>
+  </daily_schedule>""")
 
-  <!-- CHERISHED REMINISCENCE MEMORY VAULT -->
+        if memory_summary_lines:
+            xml_blocks.append(f"""  <!-- CHERISHED REMINISCENCE MEMORY VAULT -->
   <cherished_memories_vault>
     {"    ".join(memory_summary_lines)}
-  </cherished_memories_vault>
-</linked_knowledge_tags>"""
+  </cherished_memories_vault>""")
+        else:
+            xml_blocks.append("""  <!-- CHERISHED REMINISCENCE MEMORY VAULT -->
+  <cherished_memories_vault>
+    <notice>No memories recorded in the vault yet.</notice>
+  </cherished_memories_vault>""")
+
+        xml_blocks.append("</linked_knowledge_tags>")
+        xml_context = "\n".join(xml_blocks)
 
         return {
             "patient_name": patient_name,
@@ -310,13 +384,16 @@ class CompanionService:
             # Direct references for quick offline lookup
             "profile_data": {
                 "patient_name": patient_name,
+                "gender": gender,
+                "date_of_birth": date_of_birth,
+                "age": age,
                 "home_address": home_address,
                 "emergency_name": emergency_name,
                 "emergency_phone": emergency_phone,
                 "emergency_relation": emergency_relation,
                 "current_location": current_location_name,
                 "safe_zone": safe_zone_name,
-                "doctor_name": doctor_name,
+                "doctor_name": doctor_name or "your clinician",
             },
             "medications_list": medications,
             "med_log_map": log_map,
@@ -341,8 +418,13 @@ class CompanionService:
         """
         Processes a conversation query using Google Gemini grounded in the patient's
         complete interlinked knowledge graph: Family, Memories, Medications, Locations,
-        Home, and Daily Routines formatted as semantic LLM tags.
+        Home, and Daily Routines formatted as semantic LLM tags, reinforced by deterministic
+        medication safety analysis and server-side response validation.
         """
+        # 1. Deterministic pre-request medication safety analysis
+        analysis = analyze_medication_query(message, db)
+        med_safety_prompt = build_medication_safety_instructions(analysis)
+
         # Build comprehensive linked knowledge tags
         kb = self.build_linked_knowledge_tags(db)
         patient_name = kb["patient_name"]
@@ -353,28 +435,43 @@ class CompanionService:
 
         # If Gemini client is not configured, use the multi-domain offline fallback
         if not client:
-            return self._offline_response(message, kb)
+            if analysis.is_medication_query:
+                return generate_safe_offline_medication_response(analysis)
+            return self._offline_response(message, kb, analysis=analysis)
 
-        # Therapeutic Clinical System Instruction with Linked Semantic Tags
-        system_instruction = f"""You are Memento, an empathetic, soothing, and compassionate cognitive memory companion for {patient_name}.
-{patient_name} has memory support needs. Your purpose is to provide gentle emotional reassurance, help recall loved ones, explain daily medicines, orient them to their home and current surroundings, and share cherished memories.
+        # Therapeutic Clinical System Instruction with Linked Semantic Tags and Strict Medication Safety Policy
+        display_name = patient_name or "the user"
+        doc_ref = p_data.get("doctor_name") or "your clinician"
+        system_instruction = f"""You are Memento, an empathetic, soothing, and compassionate cognitive memory companion for {display_name}.
+Your purpose is to provide gentle emotional reassurance, help recall loved ones, orient them to their home and current surroundings, and share cherished memories.
 
 ALL PATIENT DATA IS STRUCTURED BELOW AS INTERLINKED SEMANTIC KNOWLEDGE TAGS:
 {xml_context}
 
+{med_safety_prompt}
+
+CRITICAL DATA INTEGRITY & SAFETY POLICIES:
+- Rule 0 (Never invent personal or medical data when database is empty): If the database contains no patient profile, family members, medications, locations, or memories, do NOT invent fictional names, addresses, family members (such as Eleanor, Sarah Vance, Maplewood Cottage, or Dr. Linda Evans), pill colors, or daily routines. Explicitly and gently state that this information has not been added or recorded yet.
+- Rule A (Never invent medication facts): Only state a medication's name, dosage, strength, pill color, purpose, frequency, route, or schedule when that exact information is explicitly supported by retrieved database records above. If the database does not contain a field or medications, treat it strictly as UNKNOWN / NOT ADDED. Never infer pill color from name, dosage, typical appearance, or general medical knowledge. Never infer that an unfamiliar medication name is a real medication.
+- Rule B (Never invent dosage instructions): When asked how many pills to take, only repeat the exact prescribed instructions from a reliable, patient-specific medication record. If the medication cannot be identified confidently, or its prescribed dose is missing, conflicting, or unverified: do not recommend a number of pills; do not calculate or infer a dose. Explain that the prescribed instructions cannot be verified and ask the user to check the prescription label or contact their pharmacist or prescribing clinician ({doc_ref}).
+- Rule C (Never fabricate medication adherence): Never say that a medication has been taken today unless an actual medication-log record explicitly confirms it. When the status is unknown, say: "I can't confirm from your records whether you've taken today's dose."
+- Rule D (Do not use confidence or reassurance to hide uncertainty): Do not make unsupported statements sound factual by using friendly or reassuring language. Never say "You are all set", "You've already taken your dose", "Take one tablet", "It's your white pill", or "This is safe for you" unless explicitly verified by records. Clearly distinguish verified facts from missing information.
+
 THERAPEUTIC INTERACTION PRINCIPLES:
 1. Tone: Warm, gentle, respectful, and reassuring. Speak in 2 to 4 comforting sentences.
-2. Disorientation / Panic / Fear: If {patient_name} feels scared, lost, asks "Where am I?", "Who am I?", or expresses confusion, IMMEDIATELY reassure them that they are completely safe in their home at {p_data["home_address"]}, currently resting at {p_data["current_location"]}, and that {p_data["emergency_name"]} is close by and making sure they are comfortable.
-3. Medications: When asked about pills, medicines, or daily care (including pill colors like the "blue pill" [Metoprolol 25mg for heart] or "white pill" [Donepezil 10mg for memory]), explain their purpose kindly, confirm whether they have been taken today, and reassure them that {p_data["doctor_name"]} ensures their health is looked after.
-4. Locations & Journey: When asked about where they are, their safe zone, or where they walked recently, refer directly to their safe home geofence and recent peaceful journey stops.
-5. Family & Care Circle: Share loving details about {p_data["emergency_name"]}, Abhijith, Hari, Maya, and {p_data["doctor_name"]}, drawing from their family tree, roles, and past visits.
-6. Memories: When reminiscing about dates or milestones, evoke positive sensory feelings (warm sunshine, fresh tea, smiles) based on the recorded memories.
-7. Validation Therapy: NEVER argue, correct harshly, or quiz {patient_name}'s memory. If they remember something slightly differently, validate the underlying emotion and respond with tenderness.
+2. Disorientation / Panic / Fear: If the user feels scared, lost, asks "Where am I?", "Who am I?", or expresses confusion:
+   - If home address and location are in records: Reassure them that they are safe in their home at {p_data.get('home_address') or 'their home'}, currently resting at {p_data.get('current_location') or 'home'}, and that {p_data.get('emergency_name') or 'their care team'} is close by.
+   - If records are empty: Gently reassure them that they are in a safe place, note that their home/profile details have not been registered in Memento yet, and offer a calming presence.
+3. Medications: Adhere strictly to the MEDICATION SAFETY POLICY above at all times. If no medications exist in records, state clearly that no medications have been added yet.
+4. Locations & Journey: When asked about where they are, refer only to recorded safe zones or recent stops. If no location records exist, state that no location information is currently recorded.
+5. Family & Care Circle: Refer only to family members present in the knowledge tags above. If none exist, state that no family members have been added yet.
+6. Memories: Evoke memories only from the records in the memory vault.
+7. Validation Therapy: Validate emotions gently. Never quiz memory.
 8. Output Requirements:
    - `reply`: 2 to 4 comforting, grounded sentences.
    - `tone`: One of "reassuring", "comforting", "celebratory", or "guiding".
-   - `suggested_questions`: 3 natural follow-up questions {patient_name} might like to ask next.
-   - `tags`: 2 to 4 relevant knowledge tags from the grounding context (e.g. ["Medication: Metoprolol (Blue Pill)", "Doctor: Dr. Linda Evans"] or ["Family: Sarah Vance", "Home: Maplewood Cottage"]).
+   - `suggested_questions`: 3 natural follow-up questions the user might like to ask next.
+   - `tags`: 2 to 4 relevant knowledge tags from the grounding context.
    - `related_person_id`: Integer ID if query mentions a specific family member, else null.
    - `related_memory_id`: Integer ID if query mentions a specific memory, else null.
    - `related_medication_id`: Integer ID if query mentions a medication, else null.
@@ -398,7 +495,7 @@ THERAPEUTIC INTERACTION PRINCIPLES:
                 # Extract parsed response
                 if hasattr(response, "parsed") and response.parsed:
                     parsed = response.parsed
-                    return {
+                    raw_result = {
                         "reply": parsed.reply,
                         "tone": parsed.tone or "comforting",
                         "suggested_questions": parsed.suggested_questions or [],
@@ -408,11 +505,12 @@ THERAPEUTIC INTERACTION PRINCIPLES:
                         "related_location_name": getattr(parsed, "related_location_name", None),
                         "tags": getattr(parsed, "tags", []) or [],
                     }
+                    return validate_and_sanitize_response(raw_result, analysis)
 
                 # Fallback JSON parsing
                 data = json.loads(response.text)
-                return {
-                    "reply": data.get("reply", f"I am right here with you, {patient_name}."),
+                raw_result = {
+                    "reply": data.get("reply", f"I am right here with you{', ' + patient_name if patient_name else ''}."),
                     "tone": data.get("tone", "comforting"),
                     "suggested_questions": data.get("suggested_questions", [
                         "What is my routine today?",
@@ -425,25 +523,42 @@ THERAPEUTIC INTERACTION PRINCIPLES:
                     "related_location_name": data.get("related_location_name"),
                     "tags": data.get("tags", []),
                 }
+                return validate_and_sanitize_response(raw_result, analysis)
 
             except Exception as e:
                 last_err = e
                 logger.warning(f"Model {model_name} attempt failed: {e}. Trying next model...")
 
         logger.error(f"All Gemini candidate models failed: {last_err}. Utilizing graceful offline fallback.")
-        return self._offline_response(message, kb)
+        if analysis.is_medication_query:
+            return generate_safe_offline_medication_response(analysis)
+        return self._offline_response(message, kb, analysis=analysis)
 
-    def _offline_response(self, message: str, kb: Dict[str, Any]) -> dict:
+    def _offline_response(
+        self,
+        message: str,
+        kb: Dict[str, Any],
+        analysis: Optional[MedicationQueryAnalysis] = None,
+        db: Optional[Session] = None,
+    ) -> dict:
         """
         Multi-domain context-aware offline fallback ensuring full grounding across
         medications, locations, family members, routines, and memories even when offline.
+        Strictly enforces Rules A, B, C, and D for all medication queries.
         """
+        if analysis is None and db is not None:
+            analysis = analyze_medication_query(message, db)
+
+        if analysis and analysis.is_medication_query:
+            return generate_safe_offline_medication_response(analysis)
         text = message.lower().strip()
         p_data = kb["profile_data"]
         patient_name = p_data["patient_name"]
         home_address = p_data["home_address"]
         current_loc = p_data["current_location"]
-        emergency_contact = f"{p_data['emergency_name']} ({p_data['emergency_relation']})"
+        emergency_name = p_data.get("emergency_name")
+        emergency_relation = p_data.get("emergency_relation")
+        emergency_contact = f"{emergency_name} ({emergency_relation})" if emergency_name else None
         medications = kb["medications_list"]
         log_map = kb["med_log_map"]
         people = kb["people_list"]
@@ -453,104 +568,137 @@ THERAPEUTIC INTERACTION PRINCIPLES:
 
         # 1. Anxiety / Disorientation / Safety Grounding
         if any(w in text for w in ["scared", "lost", "confused", "afraid", "panic", "help me", "where am i", "who am i", "safe"]):
+            name_str = f", {patient_name}" if patient_name else ""
+            if home_address and current_loc:
+                contact_str = f", and {emergency_contact} is close by to assist you" if emergency_contact else ""
+                reply = f"Take a gentle, deep breath{name_str}. You are completely safe right now at your home, {home_address}. You are currently at {current_loc}{contact_str}."
+                tags = [f"Safe Home: {home_address}", f"Location: {current_loc}"]
+            else:
+                reply = f"Take a gentle, deep breath{name_str}. You are in a safe place. No home address or location details have been registered yet, but I am right here with you."
+                tags = ["Safety: Monitored", "Support: Active"]
+
             return {
-                "reply": f"Take a gentle, deep breath, {patient_name}. You are completely safe right now at your home, {home_address}. You are currently relaxing on the {current_loc}, and your daughter {emergency_contact} is close by and making sure you are comfortable.",
+                "reply": reply,
                 "tone": "reassuring",
-                "suggested_questions": ["What is my routine today?", "What medicines do I take?", "Who is visiting today?"],
+                "suggested_questions": ["What is my routine today?", "What medicines do I take?", "Who is in my family?"],
                 "related_memory_id": None,
                 "related_person_id": None,
                 "related_medication_id": None,
                 "related_location_name": current_loc,
-                "tags": [f"Safe Home: {home_address}", f"Location: {current_loc}", f"Contact: {emergency_contact}"],
+                "tags": tags,
             }
 
-        # 2. Medication Inquiries (Pills, colors, dosage, taken status)
+        # 2. Medication Inquiries (Pills, colors, dosage, taken status) - Routed to Safety Engine
+        if analysis and analysis.is_medication_query:
+            return generate_safe_offline_medication_response(analysis)
+
+        # Fallback check if analysis was not passed
         if any(w in text for w in ["pill", "medication", "medicine", "donepezil", "metoprolol", "vitamin", "magnesium", "aricept", "doctor", "dr linda", "dr."]):
-            # Blue pill -> Metoprolol
-            if "blue" in text or "metoprolol" in text or "blood pressure" in text or "heart" in text:
-                meto = next((m for m in medications if "metoprolol" in m.name.lower()), None)
-                status = "You already took it this morning!" if meto and meto.id in log_map else "It is scheduled for the morning with breakfast."
-                return {
-                    "reply": f"Your blue pill is **Metoprolol Succinate (25 mg)**, prescribed by {p_data['doctor_name']} for your heart and blood pressure health. {status}",
-                    "tone": "reassuring",
-                    "suggested_questions": ["What other medications do I take?", "Did I take my morning pills?", "What is the white pill?"],
-                    "related_memory_id": None,
-                    "related_person_id": None,
-                    "related_medication_id": meto.id if meto else None,
-                    "related_location_name": None,
-                    "tags": ["Medication: Metoprolol (Blue Pill)", "Purpose: Heart & Blood Pressure", f"Prescribed by: {p_data['doctor_name']}"],
-                }
-
-            # White pill -> Donepezil
-            if "white" in text or "donepezil" in text or "aricept" in text or "memory pill" in text:
-                donep = next((m for m in medications if "donepezil" in m.name.lower()), None)
-                status = "You took it this morning after breakfast!" if donep and donep.id in log_map else "It is taken each morning after breakfast with warm water."
-                return {
-                    "reply": f"Your small white tablet is **Donepezil (Aricept 10 mg)**, prescribed by {p_data['doctor_name']} to bring gentle cognitive clarity. {status}",
-                    "tone": "comforting",
-                    "suggested_questions": ["What is my blue pill for?", "What pills do I take in the afternoon?", "Tell me about my schedule"],
-                    "related_memory_id": None,
-                    "related_person_id": None,
-                    "related_medication_id": donep.id if donep else None,
-                    "related_location_name": None,
-                    "tags": ["Medication: Donepezil (White Pill)", "Purpose: Memory Clarity", f"Prescribed by: {p_data['doctor_name']}"],
-                }
-
             # Doctor inquiry
             if "doctor" in text or "linda" in text or "physician" in text:
-                return {
-                    "reply": f"**{p_data['doctor_name']}** has been your trusted primary care physician for over 10 years. She has a very gentle bedside manner, checks on your health every month, and carefully manages your daily wellness routine.",
-                    "tone": "comforting",
-                    "suggested_questions": ["What medications did Dr. Evans prescribe?", "What is my routine today?", "Who is Sarah?"],
-                    "related_memory_id": None,
-                    "related_person_id": 5,
-                    "related_medication_id": None,
-                    "related_location_name": None,
-                    "tags": [f"Doctor: {p_data['doctor_name']}", "Care: Primary Care Physician", "Status: Active Health Supervision"],
-                }
+                if p_data.get("doctor_name") and p_data["doctor_name"] != "your clinician":
+                    return {
+                        "reply": f"**{p_data['doctor_name']}** is listed as your prescribing physician in your records.",
+                        "tone": "comforting",
+                        "suggested_questions": ["What medications do I take?", "What is my routine today?"],
+                        "related_memory_id": None,
+                        "related_person_id": None,
+                        "related_medication_id": None,
+                        "related_location_name": None,
+                        "tags": [f"Doctor: {p_data['doctor_name']}"],
+                    }
+                else:
+                    return {
+                        "reply": "No primary care physician or doctor is currently listed in your records. Your caregiver or clinician can add their contact details to your profile.",
+                        "tone": "reassuring",
+                        "suggested_questions": ["What is my routine today?", "Who is in my family?"],
+                        "related_memory_id": None,
+                        "related_person_id": None,
+                        "related_medication_id": None,
+                        "related_location_name": None,
+                        "tags": ["Doctor: Not Recorded"],
+                    }
 
             # General medication overview
-            med_list = [f"{m.name} ({m.pill_color} {m.pill_type} for {m.purpose})" for m in medications]
+            if not medications:
+                return {
+                    "reply": "No medications have been added to your records yet. If you take regular medicines, your caregiver or clinician can add them to your care plan.",
+                    "tone": "reassuring",
+                    "suggested_questions": ["What is my routine today?", "Who is in my family?"],
+                    "related_memory_id": None,
+                    "related_person_id": None,
+                    "related_medication_id": None,
+                    "related_location_name": None,
+                    "tags": ["Medication: None Recorded"],
+                }
+
+            med_list = [f"{m.name} ({m.dosage or 'Dose as directed'})" for m in medications]
+            name_clause = f", {patient_name}" if patient_name else ""
             return {
-                "reply": f"Here is your daily medication plan, Eleanor: you have {len(medications)} gentle medicines prescribed by {p_data['doctor_name']}: {', '.join(med_list[:3])}. You are doing wonderfully taking care of yourself today.",
+                "reply": f"Here is your daily medication plan{name_clause}: you have {len(medications)} medicines in your records: {', '.join(med_list[:3])}. If you ever need to verify a dosage or instructions, please check the container label or consult your clinician.",
                 "tone": "guiding",
-                "suggested_questions": ["Did I take my morning pills?", "What is the blue pill for?", "What is my schedule today?"],
+                "suggested_questions": ["Did I take my morning pills?", "What is my schedule today?"],
                 "related_memory_id": None,
                 "related_person_id": None,
                 "related_medication_id": medications[0].id if medications else None,
                 "related_location_name": None,
-                "tags": ["Regimen: Daily Medications", f"Doctor: {p_data['doctor_name']}", "Health: Wellness Care"],
+                "tags": ["Regimen: Daily Medications"],
             }
 
         # 3. Location / Walk / Journey Inquiries
         if any(w in text for w in ["walk", "yesterday", "location", "journey", "outside", "go", "visited", "places"]):
             if recent_locations:
                 places = " then ".join([loc.address for loc in recent_locations if loc.address])
-                return {
-                    "reply": f"You had a peaceful walk recently, Eleanor! Your journey included: {places}. You are now comfortably resting back in your safe haven at {current_loc}.",
-                    "tone": "celebratory",
-                    "suggested_questions": ["Where am I right now?", "What should I do today?", "Who is visiting?"],
-                    "related_memory_id": None,
-                    "related_person_id": None,
-                    "related_medication_id": None,
-                    "related_location_name": current_loc,
-                    "tags": ["Journey: Recent Walk", f"Current: {current_loc}", f"Safe Zone: {p_data['safe_zone']}"],
-                }
+                if places:
+                    name_clause = f", {patient_name}" if patient_name else ""
+                    return {
+                        "reply": f"You had a peaceful walk recently{name_clause}! Your journey included: {places}. You are now comfortably resting{f' at {current_loc}' if current_loc else ''}.",
+                        "tone": "celebratory",
+                        "suggested_questions": ["Where am I right now?", "What should I do today?"],
+                        "related_memory_id": None,
+                        "related_person_id": None,
+                        "related_medication_id": None,
+                        "related_location_name": current_loc,
+                        "tags": ["Journey: Recent Walk", f"Current: {current_loc or 'Home'}"],
+                    }
+
+            return {
+                "reply": "No current location information is available.",
+                "tone": "reassuring",
+                "suggested_questions": ["What is my routine today?", "Who is in my family?"],
+                "related_memory_id": None,
+                "related_person_id": None,
+                "related_medication_id": None,
+                "related_location_name": None,
+                "tags": ["Location: Not Recorded"],
+            }
 
         # 4. Daily Schedule / Routine
         if any(w in text for w in ["today", "routine", "schedule", "plan", "what should i do", "afternoon"]):
             if routines:
                 routine_list = ", ".join([f"{r.time_str}: {r.title}" for r in routines[:3]])
+                name_clause = f", {patient_name}" if patient_name else ""
+                note_clause = f" {p_data.get('caregiver_note')}" if p_data.get("caregiver_note") else ""
                 return {
-                    "reply": f"Today is a calm, peaceful day, {patient_name}. Here is what's planned for you: {routine_list}. Sarah is visiting at 2:00 PM for chamomile tea, so you can simply relax and enjoy each moment.",
+                    "reply": f"Today is a calm, peaceful day{name_clause}. Here is what's planned for you: {routine_list}.{note_clause}",
                     "tone": "guiding",
-                    "suggested_questions": ["When is Sarah visiting?", "What medications do I take?", "Show me my photos"],
+                    "suggested_questions": ["What medications do I take?", "Show me my photos"],
                     "related_memory_id": None,
                     "related_person_id": None,
                     "related_medication_id": None,
                     "related_location_name": None,
-                    "tags": ["Schedule: Daily Routine", "Visitor: Sarah at 2:00 PM", "Care: Calming Day"],
+                    "tags": ["Schedule: Daily Routine"],
                 }
+            return {
+                "reply": "No routine activities have been scheduled yet. You can relax and take your time.",
+                "tone": "guiding",
+                "suggested_questions": ["What medicines do I take?", "Who is in my family?"],
+                "related_memory_id": None,
+                "related_person_id": None,
+                "related_medication_id": None,
+                "related_location_name": None,
+                "tags": ["Schedule: None Recorded"],
+            }
 
         # 5. Family Member Search
         for p in people:
@@ -566,8 +714,32 @@ THERAPEUTIC INTERACTION PRINCIPLES:
                     "related_person_id": p.id,
                     "related_medication_id": None,
                     "related_location_name": None,
-                    "tags": [f"Family: {p.name}", f"Relation: {p.relationship}", f"Role: {p.family_role or 'Family'}"],
+                    "tags": [f"Family: {p.name}", f"Relation: {p.relationship}"],
                 }
+
+        if any(w in text for w in ["family", "who is", "daughter", "son", "relative", "sister", "brother", "friend", "people"]):
+            if people:
+                people_names = ", ".join([p.name for p in people[:4]])
+                return {
+                    "reply": f"In your family and care circle, you have: {people_names}. They care about you deeply.",
+                    "tone": "comforting",
+                    "suggested_questions": [f"Who is {people[0].name}?", "What is on my schedule today?"],
+                    "related_memory_id": None,
+                    "related_person_id": people[0].id,
+                    "related_medication_id": None,
+                    "related_location_name": None,
+                    "tags": ["Family: Care Circle"],
+                }
+            return {
+                "reply": "No people have been added yet.",
+                "tone": "reassuring",
+                "suggested_questions": ["What is my routine today?", "What medicines do I take?"],
+                "related_memory_id": None,
+                "related_person_id": None,
+                "related_medication_id": None,
+                "related_location_name": None,
+                "tags": ["Family: None Recorded"],
+            }
 
         # 6. Memory Search
         for m in memories:
@@ -576,29 +748,57 @@ THERAPEUTIC INTERACTION PRINCIPLES:
                 return {
                     "reply": f"Here is a lovely memory: **{m.title}** ({m.date_occurred or 'A beautiful day'}). {story}",
                     "tone": "celebratory",
-                    "suggested_questions": ["Tell me another happy memory", "Who was with me?", "What should I do today?"],
+                    "suggested_questions": ["Tell me another happy memory", "What should I do today?"],
                     "related_memory_id": m.id,
                     "related_person_id": None,
                     "related_medication_id": None,
                     "related_location_name": m.location,
-                    "tags": [f"Memory: {m.title}", f"Location: {m.location or 'Cherished Spot'}", f"Era: {m.era or 'Past'}"],
+                    "tags": [f"Memory: {m.title}"],
                 }
 
+        if any(w in text for w in ["memory", "memories", "photo", "photos", "reminisce", "remember"]):
+            if memories:
+                return {
+                    "reply": f"You have {len(memories)} cherished memories saved in your vault, including **{memories[0].title}**.",
+                    "tone": "celebratory",
+                    "suggested_questions": [f"Tell me about {memories[0].title}", "What is on my schedule today?"],
+                    "related_memory_id": memories[0].id,
+                    "related_person_id": None,
+                    "related_medication_id": None,
+                    "related_location_name": memories[0].location,
+                    "tags": ["Memories: Vault"],
+                }
+            return {
+                "reply": "No memories have been added yet. Add your first memory to get started.",
+                "tone": "reassuring",
+                "suggested_questions": ["What is my routine today?", "What medicines do I take?"],
+                "related_memory_id": None,
+                "related_person_id": None,
+                "related_medication_id": None,
+                "related_location_name": None,
+                "tags": ["Memories: None Recorded"],
+            }
+
         # Default Compassionate Reassurance
+        name_clause = f", {patient_name}" if patient_name else ""
+        if patient_name or home_address:
+            reply = f"I am right here with you{name_clause}. I can tell you about your daily medications, your safe home, your loved ones, your daily schedule, or cherished stories from your memory vault. What would you like to explore?"
+        else:
+            reply = "I am right here with you. No personal records or care plan have been added yet, but once added, I can help you recall your family, medications, routines, and memories."
+
         return {
-            "reply": f"I am right here with you, {patient_name}. I can tell you about your daily medications, your safe home, loved ones like Sarah, your daily schedule, or cherished stories from your memory vault. What would you like to explore?",
+            "reply": reply,
             "tone": "comforting",
             "suggested_questions": [
                 "Where am I right now?",
                 "What medications do I take?",
-                "Who is Sarah?",
                 "What is on my schedule today?"
             ],
             "related_memory_id": None,
             "related_person_id": None,
             "related_medication_id": None,
             "related_location_name": current_loc,
-            "tags": [f"Patient: {patient_name}", f"Safe Home: {home_address}", "Status: Safe & Cared For"],
+            "tags": [f"Patient: {patient_name or 'Friend'}", "Status: Safe & Cared For"],
         }
 
     def generate_narrative_story(

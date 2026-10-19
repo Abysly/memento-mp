@@ -126,7 +126,15 @@ export default function MedicationTracker({ voiceEnabled }) {
         </div>
       </div>
 
-      {allCompleted ? (
+      {totalCount === 0 ? (
+        <div className="bg-slate-50/80 rounded-2xl p-8 border border-slate-200/80 text-center animate-fade-in relative z-10 space-y-2">
+          <div className="w-12 h-12 bg-rose-50 text-rose-400 rounded-full flex items-center justify-center mx-auto mb-3">
+            <Pill className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-bold text-slate-700">No medications have been added yet.</h3>
+          <p className="text-slate-500 text-xs">Medications added by your caregiver or clinician will appear here.</p>
+        </div>
+      ) : allCompleted ? (
         <div className="bg-emerald-50 rounded-2xl p-6 border border-emerald-100 text-center animate-fade-in relative z-10">
           <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
             <CheckCircle2 className="w-8 h-8 text-emerald-500" />

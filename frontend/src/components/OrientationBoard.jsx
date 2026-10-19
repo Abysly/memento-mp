@@ -73,19 +73,33 @@ export default function OrientationBoard({
             </div>
 
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 font-serif-warm tracking-tight">
-              Good {orientation?.time_of_day || 'Day'}, {orientation?.preferred_name || 'Eleanor'}
+              Good {orientation?.time_of_day || 'Day'}{orientation?.preferred_name ? `, ${orientation.preferred_name}` : ''}
             </h1>
 
             <div className="flex flex-wrap items-center gap-4 text-sm sm:text-base text-slate-600 pt-1">
+              {(orientation?.gender || orientation?.age) && (
+                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-bold shadow-xs">
+                  <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
+                  <span>
+                    {orientation.gender}
+                    {orientation.gender && orientation.age ? ' • ' : ''}
+                    {orientation.age ? `${orientation.age} years old` : ''}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center gap-1.5 font-medium text-slate-700">
                 <Clock className="w-4 h-4 text-rose-500" />
-                <span>{orientation?.time_display || '10:30 AM'}</span>
+                <span>{orientation?.time_display || 'Today'}</span>
               </div>
-              <span>•</span>
-              <div className="flex items-center gap-1.5 font-medium text-slate-700">
-                <MapPin className="w-4 h-4 text-emerald-600" />
-                <span>{orientation?.home_address || 'Maplewood Cottage, Seattle'}</span>
-              </div>
+              {orientation?.home_address && (
+                <>
+                  <span>•</span>
+                  <div className="flex items-center gap-1.5 font-medium text-slate-700">
+                    <MapPin className="w-4 h-4 text-emerald-600" />
+                    <span>{orientation.home_address}</span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
@@ -118,39 +132,43 @@ export default function OrientationBoard({
                 </div>
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">
-                    A Loving Note from Sarah
+                    {orientation?.emergency_contact_name ? `A Loving Note from ${orientation.emergency_contact_name}` : 'Caregiver Note'}
                   </h2>
-                  <p className="text-xs text-slate-500">Caregiver & Daughter</p>
+                  <p className="text-xs text-slate-500">{orientation?.emergency_contact_relation || 'Caregiver & Family'}</p>
                 </div>
               </div>
 
-              <button
-                onClick={handleReadNote}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold text-xs transition"
-                title="Listen to note out loud"
-              >
-                <Volume2 className="w-4 h-4 text-amber-700" />
-                <span>{isReadingNote ? 'Reading...' : 'Listen'}</span>
-              </button>
+              {orientation?.caregiver_note && (
+                <button
+                  onClick={handleReadNote}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold text-xs transition"
+                  title="Listen to note out loud"
+                >
+                  <Volume2 className="w-4 h-4 text-amber-700" />
+                  <span>{isReadingNote ? 'Reading...' : 'Listen'}</span>
+                </button>
+              )}
             </div>
 
             <blockquote className="text-lg sm:text-xl text-slate-700 font-medium font-serif-warm italic leading-relaxed bg-amber-50/50 p-5 rounded-2xl border-l-4 border-rose-400">
-              "{orientation?.caregiver_note || 'You are safe, loved, and at home.'}"
+              "{orientation?.caregiver_note || 'You are safe and supported. Take things one gentle step at a time.'}"
             </blockquote>
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 text-sm">
-              <div className="flex items-center gap-2 text-slate-600">
-                <Smile className="w-4 h-4 text-amber-600" />
-                <span>Need anything? Sarah is a quick phone call away.</span>
+            {orientation?.emergency_contact_phone && (
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 text-sm">
+                <div className="flex items-center gap-2 text-slate-600">
+                  <Smile className="w-4 h-4 text-amber-600" />
+                  <span>Need anything? Help is a quick phone call away.</span>
+                </div>
+                <a
+                  href={`tel:${orientation.emergency_contact_phone}`}
+                  className="inline-flex items-center gap-1.5 font-bold text-rose-600 hover:text-rose-700"
+                >
+                  <Phone className="w-4 h-4" />
+                  <span>Call {orientation.emergency_contact_name || 'Caregiver'}: {orientation.emergency_contact_phone}</span>
+                </a>
               </div>
-              <a
-                href={`tel:${orientation?.emergency_contact_phone || '555-234-5678'}`}
-                className="inline-flex items-center gap-1.5 font-bold text-rose-600 hover:text-rose-700"
-              >
-                <Phone className="w-4 h-4" />
-                <span>Call Sarah: {orientation?.emergency_contact_phone || '(555) 234-5678'}</span>
-              </a>
-            </div>
+            )}
           </div>
 
           {/* Reassurance Quick Access Banner */}
@@ -231,48 +249,56 @@ export default function OrientationBoard({
           </div>
 
           <div className="space-y-3.5 flex-1">
-            {orientation?.routines?.map((routine) => (
-              <button
-                key={routine.id}
-                onClick={() => handleToggle(routine.id)}
-                className={`w-full text-left p-4 rounded-2xl border transition flex items-start gap-3.5 ${
-                  routine.completed
-                    ? 'bg-slate-50/80 border-slate-200 text-slate-400'
-                    : 'bg-amber-50/40 border-amber-100 text-slate-800 hover:bg-amber-50 hover:border-amber-200'
-                }`}
-              >
-                {routine.completed ? (
-                  <CheckCircle2 className="w-6 h-6 text-emerald-500 shrink-0 mt-0.5" />
-                ) : (
-                  <Circle className="w-6 h-6 text-slate-300 shrink-0 mt-0.5 hover:text-amber-500" />
-                )}
-                <div>
-                  <span
-                    className={`text-xs font-bold tracking-wide uppercase block ${
-                      routine.completed ? 'text-slate-400' : 'text-rose-600'
-                    }`}
-                  >
-                    {routine.time_str}
-                  </span>
-                  <h4
-                    className={`font-semibold text-base leading-snug mt-0.5 ${
-                      routine.completed ? 'line-through text-slate-400' : 'text-slate-900'
-                    }`}
-                  >
-                    {routine.title}
-                  </h4>
-                  {routine.description && (
-                    <p
-                      className={`text-xs mt-1 ${
-                        routine.completed ? 'text-slate-300' : 'text-slate-500'
+            {orientation?.routines && orientation.routines.length > 0 ? (
+              orientation.routines.map((routine) => (
+                <button
+                  key={routine.id}
+                  onClick={() => handleToggle(routine.id)}
+                  className={`w-full text-left p-4 rounded-2xl border transition flex items-start gap-3.5 ${
+                    routine.completed
+                      ? 'bg-slate-50/80 border-slate-200 text-slate-400'
+                      : 'bg-amber-50/40 border-amber-100 text-slate-800 hover:bg-amber-50 hover:border-amber-200'
+                  }`}
+                >
+                  {routine.completed ? (
+                    <CheckCircle2 className="w-6 h-6 text-emerald-500 shrink-0 mt-0.5" />
+                  ) : (
+                    <Circle className="w-6 h-6 text-slate-300 shrink-0 mt-0.5 hover:text-amber-500" />
+                  )}
+                  <div>
+                    <span
+                      className={`text-xs font-bold tracking-wide uppercase block ${
+                        routine.completed ? 'text-slate-400' : 'text-rose-600'
                       }`}
                     >
-                      {routine.description}
-                    </p>
-                  )}
-                </div>
-              </button>
-            ))}
+                      {routine.time_str}
+                    </span>
+                    <h4
+                      className={`font-semibold text-base leading-snug mt-0.5 ${
+                        routine.completed ? 'line-through text-slate-400' : 'text-slate-900'
+                      }`}
+                    >
+                      {routine.title}
+                    </h4>
+                    {routine.description && (
+                      <p
+                        className={`text-xs mt-1 ${
+                          routine.completed ? 'text-slate-300' : 'text-slate-500'
+                        }`}
+                      >
+                        {routine.description}
+                      </p>
+                    )}
+                  </div>
+                </button>
+              ))
+            ) : (
+              <div className="py-8 text-center text-slate-500 text-sm space-y-1 my-auto">
+                <Clock className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                <p className="font-semibold text-slate-700">No routines scheduled yet</p>
+                <p className="text-xs text-slate-400">Daily routine activities will appear here once added.</p>
+              </div>
+            )}
           </div>
 
           <div className="mt-6 pt-4 border-t border-slate-100 text-center">

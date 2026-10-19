@@ -9,7 +9,7 @@ const DEFAULT_SCHEDULE_TIMES = {
   Bedtime: '9:30 PM',
 };
 
-export default function CaregiverMedicationTab({ patientName = 'Eleanor', onDataChanged }) {
+export default function CaregiverMedicationTab({ patientName = 'Patient', onDataChanged }) {
   const [medications, setMedications] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -22,7 +22,7 @@ export default function CaregiverMedicationTab({ patientName = 'Eleanor', onData
   const [timeOfDay, setTimeOfDay] = useState('Morning');
   const [scheduledTime, setScheduledTime] = useState('8:30 AM');
   const [instructions, setInstructions] = useState('');
-  const [prescribedBy, setPrescribedBy] = useState('Dr. Linda Evans');
+  const [prescribedBy, setPrescribedBy] = useState('');
   const [withFood, setWithFood] = useState(true);
 
   const fetchMedications = async () => {
@@ -66,11 +66,11 @@ export default function CaregiverMedicationTab({ patientName = 'Eleanor', onData
       await createMedication({
         name: name.trim(),
         dosage: dosage.trim(),
-        purpose: purpose.trim() || 'Cognitive & General Health',
+        purpose: purpose.trim() || 'Health support',
         time_of_day: timeOfDay,
         scheduled_time: scheduledTime || DEFAULT_SCHEDULE_TIMES[timeOfDay] || '8:30 AM',
         instructions: instructions.trim() || undefined,
-        prescribed_by: prescribedBy.trim() || 'Dr. Linda Evans',
+        prescribed_by: prescribedBy.trim() || undefined,
         with_food: Boolean(withFood),
       });
 
@@ -81,7 +81,7 @@ export default function CaregiverMedicationTab({ patientName = 'Eleanor', onData
       setTimeOfDay('Morning');
       setScheduledTime('8:30 AM');
       setInstructions('');
-      setPrescribedBy('Dr. Linda Evans');
+      setPrescribedBy('');
       setWithFood(true);
 
       setFeedbackMsg({ type: 'success', text: `Added ${name.trim()} to ${patientName}'s schedule!` });
@@ -282,7 +282,7 @@ export default function CaregiverMedicationTab({ patientName = 'Eleanor', onData
                   className="w-full px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>{isSubmitting ? 'Saving Prescription...' : 'Add to Eleanor\'s Schedule'}</span>
+                  <span>{isSubmitting ? 'Saving Prescription...' : `Add to ${patientName}'s Schedule`}</span>
                 </button>
               </div>
             </form>
@@ -308,7 +308,7 @@ export default function CaregiverMedicationTab({ patientName = 'Eleanor', onData
             <div className="p-8 rounded-2xl border-2 border-dashed border-slate-200 text-center text-slate-500 space-y-2">
               <Pill className="w-8 h-8 mx-auto text-slate-300" />
               <p className="font-semibold text-slate-700">No prescriptions added yet.</p>
-              <p className="text-xs text-slate-400">Use the form on the left to add Eleanor's daily medications.</p>
+              <p className="text-xs text-slate-400">Use the form on the left to add daily medications.</p>
             </div>
           ) : (
             <div className="space-y-3.5 max-h-[580px] overflow-y-auto pr-1">

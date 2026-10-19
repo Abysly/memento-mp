@@ -105,6 +105,19 @@ const FEATURE_DEFINITIONS = [
   },
 ];
 
+export const calculateAgeFromDob = (dobString) => {
+  if (!dobString) return '';
+  const birthDate = new Date(dobString);
+  if (isNaN(birthDate.getTime())) return '';
+  const today = new Date();
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const m = today.getMonth() - birthDate.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+    age--;
+  }
+  return age >= 0 ? age : '';
+};
+
 export default function ProfileSettingsModal({
   isOpen,
   onClose,
@@ -121,6 +134,9 @@ export default function ProfileSettingsModal({
   const [editingProfileId, setEditingProfileId] = useState(null);
   const [fullName, setFullName] = useState('');
   const [preferredName, setPreferredName] = useState('');
+  const [gender, setGender] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [age, setAge] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [diagnosisStage, setDiagnosisStage] = useState('');
   const [homeAddress, setHomeAddress] = useState('');
@@ -134,6 +150,9 @@ export default function ProfileSettingsModal({
   const [isCreatingNew, setIsCreatingNew] = useState(false);
   const [newFullName, setNewFullName] = useState('');
   const [newPreferredName, setNewPreferredName] = useState('');
+  const [newGender, setNewGender] = useState('');
+  const [newDateOfBirth, setNewDateOfBirth] = useState('');
+  const [newAge, setNewAge] = useState('');
   const [newAvatarUrl, setNewAvatarUrl] = useState(AVATAR_PRESETS[0].url);
   const [newDiagnosisStage, setNewDiagnosisStage] = useState('Mild Cognitive Support');
   const [newHomeAddress, setNewHomeAddress] = useState('Maplewood Cottage, Room 14B, Seattle, WA');
@@ -154,6 +173,15 @@ export default function ProfileSettingsModal({
     setEditingProfileId(profile.id);
     setFullName(profile.full_name || '');
     setPreferredName(profile.preferred_name || '');
+    setGender(profile.gender || '');
+    setDateOfBirth(profile.date_of_birth || '');
+    setAge(
+      profile.age !== undefined && profile.age !== null
+        ? String(profile.age)
+        : profile.date_of_birth
+        ? String(calculateAgeFromDob(profile.date_of_birth))
+        : ''
+    );
     setAvatarUrl(profile.avatar_url || AVATAR_PRESETS[0].url);
     setDiagnosisStage(profile.diagnosis_stage || 'Mild Cognitive Impairment');
     setHomeAddress(profile.home_address || '');
@@ -255,6 +283,9 @@ export default function ProfileSettingsModal({
       const updated = await updateProfile(editingProfileId, {
         full_name: fullName,
         preferred_name: preferredName,
+        gender: gender || null,
+        date_of_birth: dateOfBirth || null,
+        age: age ? parseInt(age, 10) : null,
         avatar_url: avatarUrl,
         diagnosis_stage: diagnosisStage,
         home_address: homeAddress,
@@ -297,6 +328,9 @@ export default function ProfileSettingsModal({
       const created = await createProfile({
         full_name: newFullName,
         preferred_name: newPreferredName,
+        gender: newGender || null,
+        date_of_birth: newDateOfBirth || null,
+        age: newAge ? parseInt(newAge, 10) : null,
         avatar_url: newAvatarUrl,
         diagnosis_stage: newDiagnosisStage,
         home_address: newHomeAddress,
@@ -583,16 +617,23 @@ export default function ProfileSettingsModal({
                             <p className="text-[11px] text-slate-500 truncate mt-0.5">
                               {p.room_details || p.home_address || 'Home resident'}
                             </p>
-                            <p className="text-[10px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded-md inline-block mt-1">
-                              {p.diagnosis_stage || 'Cognitive Support'}
-                            </p>
+                            <div className="flex flex-wrap items-center gap-1 mt-1">
+                              {(p.gender || p.age) && (
+                                <span className="text-[10px] font-bold text-rose-700 bg-rose-100/90 px-2 py-0.5 rounded-md inline-block">
+                                  {p.gender}{p.gender && p.age ? ' • ' : ''}{p.age ? `${p.age} yrs` : ''}
+                                </span>
+                              )}
+                              <p className="text-[10px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded-md inline-block">
+                                {p.diagnosis_stage || 'Cognitive Support'}
+                              </p>
+                            </div>
                           </div>
                         </div>
 
                         {/* Card Actions */}
                         <div className="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
                           <span className="text-[11px] text-slate-400">
-                            Caregiver: {p.emergency_contact_name || 'Sarah'}
+                            Caregiver: {p.emergency_contact_name || 'Family Caregiver'}
                           </span>
                           <div className="flex items-center gap-1.5">
                             {profiles.length > 1 && (
@@ -665,6 +706,59 @@ export default function ProfileSettingsModal({
                           value={newPreferredName}
                           onChange={(e) => setNewPreferredName(e.target.value)}
                           placeholder="e.g. Arthur, Artie, Grandpa"
+                          className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-amber-400 outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Gender, DOB, Age row */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          Gender
+                        </label>
+                        <select
+                          value={newGender}
+                          onChange={(e) => setNewGender(e.target.value)}
+                          className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-amber-400 outline-none"
+                        >
+                          <option value="">Select Gender...</option>
+                          <option value="Male">Male</option>
+                          <option value="Female">Female</option>
+                          <option value="Non-binary">Non-binary</option>
+                          <option value="Other">Other</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          Date of Birth
+                        </label>
+                        <input
+                          type="date"
+                          value={newDateOfBirth}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setNewDateOfBirth(val);
+                            if (val) {
+                              const calculated = calculateAgeFromDob(val);
+                              setNewAge(calculated !== '' ? String(calculated) : '');
+                            }
+                          }}
+                          className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-amber-400 outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                          <span>Age</span>
+                          {newAge && <span className="text-[10px] text-amber-600 font-semibold">Auto-calculated</span>}
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="130"
+                          value={newAge}
+                          onChange={(e) => setNewAge(e.target.value)}
+                          placeholder="Calculated or enter age"
                           className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-amber-400 outline-none"
                         />
                       </div>
@@ -891,6 +985,59 @@ export default function ProfileSettingsModal({
                           required
                           value={preferredName}
                           onChange={(e) => setPreferredName(e.target.value)}
+                          className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-rose-400 outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Gender, DOB, Age row */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          Gender
+                        </label>
+                        <select
+                          value={gender}
+                          onChange={(e) => setGender(e.target.value)}
+                          className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-rose-400 outline-none"
+                        >
+                          <option value="">Select Gender...</option>
+                          <option value="Male">Male</option>
+                          <option value="Female">Female</option>
+                          <option value="Non-binary">Non-binary</option>
+                          <option value="Other">Other</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          Date of Birth
+                        </label>
+                        <input
+                          type="date"
+                          value={dateOfBirth}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDateOfBirth(val);
+                            if (val) {
+                              const calculated = calculateAgeFromDob(val);
+                              setAge(calculated !== '' ? String(calculated) : '');
+                            }
+                          }}
+                          className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-rose-400 outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                          <span>Age</span>
+                          {age && <span className="text-[10px] text-rose-600 font-semibold">Auto-calculated</span>}
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="130"
+                          value={age}
+                          onChange={(e) => setAge(e.target.value)}
+                          placeholder="Calculated or enter age"
                           className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-rose-400 outline-none"
                         />
                       </div>

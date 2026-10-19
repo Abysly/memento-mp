@@ -60,11 +60,26 @@ function PatientNode({ data }) {
         </div>
 
         <h3 className="text-xl font-black text-slate-900 font-serif-warm tracking-tight">
-          {data.name} (You)
+          {(data.name || 'You').replace(/\s*\(You\)\s*$/, '')} (You)
         </h3>
-        <span className="inline-block mt-0.5 px-3 py-0.5 rounded-full bg-rose-200/80 text-rose-900 font-bold text-xs">
-          Mother, Grandmother & Aunt
-        </span>
+        {/* Dynamic Identity Badge: Gender & Age */}
+        <div className="flex flex-wrap items-center justify-center gap-1.5 mt-1">
+          {data.gender && (
+            <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-900 font-bold text-xs">
+              {data.gender}
+            </span>
+          )}
+          {data.age && (
+            <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-900 font-bold text-xs">
+              {data.age} years old
+            </span>
+          )}
+          {!data.gender && !data.age && (
+            <span className="px-2.5 py-0.5 rounded-full bg-rose-200/80 text-rose-900 font-bold text-xs">
+              Center of Our Family
+            </span>
+          )}
+        </div>
         <p className="text-slate-600 text-xs mt-1.5 leading-snug line-clamp-2 px-1">
           {data.bio}
         </p>
@@ -159,6 +174,11 @@ function FamilyMemberNode({ data }) {
           <h4 className="text-base font-extrabold text-slate-900 font-serif-warm truncate mt-0.5">
             {data.name}
           </h4>
+          {(data.gender || data.age) && (
+            <p className="text-[11px] text-slate-600 font-semibold mt-0.5">
+              {data.gender}{data.gender && data.age ? ' • ' : ''}{data.age ? `${data.age} yrs` : ''}
+            </p>
+          )}
           {data.last_seen && (
             <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5 truncate">
               <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
@@ -189,18 +209,21 @@ function FlowAutoCenter({ nodeCount }) {
   return null;
 }
 
-function generateTreeFromPeople(peopleList, handleSelectPerson) {
+function generateTreeFromPeople(peopleList, handleSelectPerson, patientName = 'You', patientProfile = {}) {
   const patientNode = {
     id: 'eleanor',
     type: 'patientNode',
     position: { x: 450, y: 40 },
     data: {
       id: 'eleanor',
-      name: 'Eleanor Vance',
+      name: `${patientName} (You)`,
       relationship: 'Center of Our Family (You)',
+      gender: patientProfile?.gender,
+      date_of_birth: patientProfile?.date_of_birth,
+      age: patientProfile?.age,
       bio: 'You are safe, loved, and the warm anchor of our family. Everyone here loves and cares for you deeply.',
-      key_memories_summary: 'Decades of sweet family holidays, baking apple pies, mountain tea walks, and watching everyone grow.',
-      photo_url: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80',
+      key_memories_summary: 'Decades of sweet family holidays and cherished moments.',
+      photo_url: patientProfile?.avatar_url || null,
       is_patient: true,
       generation: 0,
       family_role: 'patient',
@@ -304,6 +327,7 @@ const nodeTypes = {
 export default function FamilyTreeGraph({
   people = [],
   treeData,
+  patientProfile,
   onFilterMemoriesByPerson,
   voiceEnabled = true,
 }) {
@@ -411,11 +435,11 @@ export default function FamilyTreeGraph({
 
     // 2. Fallback directly from people prop so the tree is NEVER blank!
     if (people && people.length > 0) {
-      return generateTreeFromPeople(people, handleSelectPerson);
+      return generateTreeFromPeople(people, handleSelectPerson, patientProfile?.preferred_name || 'You', patientProfile);
     }
 
     return { initialNodes: [], initialEdges: [] };
-  }, [treeData, people, handleSelectPerson]);
+  }, [treeData, people, patientProfile, handleSelectPerson]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
@@ -450,6 +474,16 @@ export default function FamilyTreeGraph({
       };
     });
   }, [nodes, filterRole, searchQuery]);
+
+  if (nodes.length === 0) {
+    return (
+      <div className="bg-white rounded-3xl p-12 text-center border border-dashed border-slate-300 max-w-lg mx-auto space-y-3">
+        <Users className="w-12 h-12 text-slate-300 mx-auto" />
+        <h3 className="text-xl font-bold text-slate-800 font-serif-warm">No people have been added yet.</h3>
+        <p className="text-slate-500 text-sm">Family members and companions will appear here in your interactive family tree once added.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -539,7 +573,7 @@ export default function FamilyTreeGraph({
         <div className="absolute bottom-4 left-4 z-10 bg-white/95 backdrop-blur px-3 py-2 rounded-2xl border border-amber-200 shadow-sm text-xs font-semibold text-slate-700 flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5">
             <span className="w-3 h-3 rounded-full bg-rose-500" />
-            <span>Eleanor & Children</span>
+            <span>Immediate Family</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="w-3 h-3 rounded-full bg-emerald-500" />
@@ -590,6 +624,25 @@ export default function FamilyTreeGraph({
                 <h3 className="text-2xl font-black text-slate-900 font-serif-warm truncate">
                   {selectedPerson.name}
                 </h3>
+                {(selectedPerson.gender || selectedPerson.age || selectedPerson.date_of_birth) && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700 mt-1">
+                    {selectedPerson.gender && (
+                      <span className="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-800">
+                        {selectedPerson.gender}
+                      </span>
+                    )}
+                    {selectedPerson.age && (
+                      <span className="px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-700">
+                        {selectedPerson.age} years old
+                      </span>
+                    )}
+                    {selectedPerson.date_of_birth && (
+                      <span className="text-slate-500 font-normal">
+                        (DOB: {selectedPerson.date_of_birth})
+                      </span>
+                    )}
+                  </div>
+                )}
                 {selectedPerson.last_seen && (
                   <p className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-emerald-600" />

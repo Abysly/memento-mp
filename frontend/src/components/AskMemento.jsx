@@ -24,21 +24,20 @@ import {
 import { chatWithCompanion, getCompanionKnowledgeTags } from '../services/api';
 import { speakText, stopSpeech } from '../utils/speech';
 
-export default function AskMemento({ patientName = 'Eleanor', onNavigateTab }) {
+export default function AskMemento({ patientName = null, onNavigateTab }) {
   const [messages, setMessages] = useState([
     {
       id: 1,
       sender: 'ai',
-      text: `Hello ${patientName}! 🌸 I am your gentle Memento guide. Every piece of your story—your family, daily medications, home, safe zones, and memories—is linked and accessible to me. Ask me anything, or tap a topic below.`,
+      text: patientName
+        ? `Hello ${patientName}! 🌸 I am your gentle Memento guide. Every piece of your story—your family, daily medications, home, safe zones, and memories—is linked and accessible to me. Ask me anything, or tap a topic below.`
+        : `Hello! 🌸 I am your gentle Memento companion. I am here to help you recall your loved ones, daily medications, routines, safe locations, and memories. Ask me anything you'd like to know.`,
       tone: 'comforting',
-      tags: ['Home: Maplewood Cottage', 'Family: Sarah Vance', 'Medication: Donepezil & Metoprolol', 'Doctor: Dr. Linda Evans'],
+      tags: [],
       suggestedQuestions: [
-        'What is my blue pill for?',
         'Where am I right now?',
-        'Who is Sarah and when is she visiting?',
-        'Where did I walk yesterday?',
-        'What medications do I take in the morning?',
-        'Tell me about Munnar in August 2026',
+        'What medications do I take?',
+        'What is on my schedule today?',
       ],
       time: 'Just now',
     },
@@ -354,7 +353,7 @@ export default function AskMemento({ patientName = 'Eleanor', onNavigateTab }) {
               type="text"
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
-              placeholder="Ask anything (e.g. 'What is my blue pill for?', 'Where am I right now?')..."
+              placeholder="Ask anything (e.g. 'Where am I right now?', 'What is on my schedule today?')..."
               className="flex-1 px-5 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-400 font-medium text-base shadow-inner"
             />
             <button
@@ -426,9 +425,10 @@ export default function AskMemento({ patientName = 'Eleanor', onNavigateTab }) {
 
             {/* Tags Grid / List */}
             <div className="flex-1 overflow-y-auto space-y-4 pr-1">
-              {knowledgeData?.categories ? (
+              {knowledgeData?.all_tags && knowledgeData.all_tags.length > 0 ? (
                 Object.entries(knowledgeData.categories)
                   .filter(([cat]) => activeCategoryTab === 'all' || activeCategoryTab === cat)
+                  .filter(([, items]) => items && items.length > 0)
                   .map(([catName, tagItems]) => (
                     <div key={catName} className="space-y-2">
                       <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400 capitalize">
@@ -462,8 +462,10 @@ export default function AskMemento({ patientName = 'Eleanor', onNavigateTab }) {
                     </div>
                   ))
               ) : (
-                <div className="py-8 text-center text-slate-500 text-sm">
-                  Loading linked data tags...
+                <div className="py-12 text-center text-slate-500 text-sm space-y-2">
+                  <Tag className="w-8 h-8 text-slate-300 mx-auto" />
+                  <p className="font-semibold text-slate-700">No linked data tags yet</p>
+                  <p className="text-xs text-slate-400">Add a patient profile, medications, family members, or memories to see them linked here.</p>
                 </div>
               )}
             </div>

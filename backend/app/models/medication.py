@@ -6,16 +6,18 @@ class Medication(Base):
     __tablename__ = "medications"
 
     id = Column(Integer, primary_key=True, index=True)
+    patient_id = Column(Integer, ForeignKey("patient_profile.id"), nullable=True, index=True)
+    user_id = Column(String(50), nullable=True, default=None, index=True)
     name = Column(String(120), index=True)              # e.g. "Donepezil (Aricept)"
-    purpose = Column(String(150))                       # e.g. "Memory & Cognitive Clarity"
-    dosage = Column(String(50))                         # e.g. "10 mg"
+    purpose = Column(String(150), nullable=True)        # e.g. "Memory & Cognitive Clarity"
+    dosage = Column(String(50), nullable=True)          # e.g. "10 mg"
     pill_type = Column(String(50), default="tablet")    # "tablet", "capsule", "liquid", "drops"
-    pill_color = Column(String(50), default="white")    # "blue", "white", "yellow", "pink", "orange"
+    pill_color = Column(String(50), nullable=True)      # "blue", "white", "yellow", "pink", "orange"
     time_of_day = Column(String(50), default="Morning") # "Morning", "Afternoon", "Evening", "Bedtime"
     scheduled_time = Column(String(50), default="8:30 AM")
     with_food = Column(Boolean, default=True)           # e.g. True: "Take with meal"
     instructions = Column(Text, nullable=True)          # e.g. "Take 1 blue tablet with a full glass of water after breakfast."
-    prescribed_by = Column(String(100), default="Dr. Linda Evans")
+    prescribed_by = Column(String(100), nullable=True, default=None)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 

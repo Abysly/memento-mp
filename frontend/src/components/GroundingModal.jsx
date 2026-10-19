@@ -13,7 +13,17 @@ export default function GroundingModal({ isOpen, onClose, orientation }) {
     }
 
     // Auto-read reassuring grounding message when modal opens
-    const reassuranceMessage = `Take a gentle, deep breath. You are completely safe. Your name is ${orientation?.patient_name || 'Eleanor'}. You are safe at home in ${orientation?.home_address || 'Maplewood Cottage'}. Your daughter Sarah loves you very much, and everything is taken care of.`;
+    let reassuranceMessage = 'Take a gentle, deep breath. You are completely safe and cared for.';
+    if (orientation?.patient_name) {
+      reassuranceMessage += ` Your name is ${orientation.patient_name}.`;
+    }
+    if (orientation?.home_address) {
+      reassuranceMessage += ` You are safe at home in ${orientation.home_address}.`;
+    }
+    if (orientation?.emergency_contact_name) {
+      reassuranceMessage += ` ${orientation.emergency_contact_name} is close by to help you.`;
+    }
+    reassuranceMessage += ' Everything is okay.';
     
     speakText(
       reassuranceMessage,
@@ -39,7 +49,14 @@ export default function GroundingModal({ isOpen, onClose, orientation }) {
   if (!isOpen) return null;
 
   const handleSpeakAgain = () => {
-    const text = `Take a gentle, deep breath. You are completely safe. Your name is ${orientation?.patient_name || 'Eleanor'}. You are safe in your warm home. Everything is okay.`;
+    let text = 'Take a gentle, deep breath. You are completely safe and cared for.';
+    if (orientation?.patient_name) {
+      text += ` Your name is ${orientation.patient_name}.`;
+    }
+    if (orientation?.home_address) {
+      text += ` You are safe in your home in ${orientation.home_address}.`;
+    }
+    text += ' Everything is okay.';
     speakText(
       text,
       () => setIsSpeaking(true),
@@ -95,7 +112,18 @@ export default function GroundingModal({ isOpen, onClose, orientation }) {
             <div>
               <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider block">Who You Are</span>
               <p className="font-semibold text-slate-800 text-lg">
-                Your name is <span className="text-indigo-700 font-bold">{orientation?.patient_name || 'Eleanor Vance'}</span>.
+                {orientation?.patient_name ? (
+                  <>
+                    Your name is <span className="text-indigo-700 font-bold">{orientation.patient_name}</span>.
+                    {(orientation.gender || orientation.age) && (
+                      <span className="block text-xs font-semibold text-slate-500 mt-0.5">
+                        {orientation.gender}{orientation.gender && orientation.age ? ' • ' : ''}{orientation.age ? `${orientation.age} years old` : ''}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <>You are safe, supported, and surrounded by care.</>
+                )}
               </p>
             </div>
           </div>
@@ -105,29 +133,38 @@ export default function GroundingModal({ isOpen, onClose, orientation }) {
             <div>
               <span className="text-xs font-bold text-amber-800 uppercase tracking-wider block">Where You Are</span>
               <p className="font-medium text-slate-700">
-                You are safe in your cozy home at <span className="font-semibold text-slate-900">{orientation?.home_address || 'Maplewood Cottage'}</span>.
+                {orientation?.home_address ? (
+                  <>You are safe in your home at <span className="font-semibold text-slate-900">{orientation.home_address}</span>.</>
+                ) : (
+                  <>You are safe in a calm and monitored setting.</>
+                )}
               </p>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {orientation?.room_details || 'Corner room overlooking the maple tree and bird feeder.'}
-              </p>
+              {orientation?.room_details && (
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {orientation.room_details}
+                </p>
+              )}
             </div>
           </div>
 
-          <div className="flex items-start gap-3.5 pt-2 border-t border-amber-100/60">
-            <Phone className="w-6 h-6 text-rose-500 shrink-0 mt-0.5" />
-            <div>
-              <span className="text-xs font-bold text-rose-800 uppercase tracking-wider block">Loved One On Call</span>
-              <p className="font-medium text-slate-800">
-                {orientation?.emergency_contact_name || 'Sarah Vance (Daughter)'}
-              </p>
-              <a
-                href={`tel:${orientation?.emergency_contact_phone || '555-234-5678'}`}
-                className="inline-flex items-center gap-2 mt-1 text-sm font-bold text-rose-600 hover:text-rose-700 underline"
-              >
-                Call {orientation?.emergency_contact_phone || '(555) 234-5678'}
-              </a>
+          {orientation?.emergency_contact_phone && (
+            <div className="flex items-start gap-3.5 pt-2 border-t border-amber-100/60">
+              <Phone className="w-6 h-6 text-rose-500 shrink-0 mt-0.5" />
+              <div>
+                <span className="text-xs font-bold text-rose-800 uppercase tracking-wider block">Loved One On Call</span>
+                <p className="font-medium text-slate-800">
+                  {orientation.emergency_contact_name || 'Caregiver'}
+                  {orientation.emergency_contact_relation ? ` (${orientation.emergency_contact_relation})` : ''}
+                </p>
+                <a
+                  href={`tel:${orientation.emergency_contact_phone}`}
+                  className="inline-flex items-center gap-2 mt-1 text-sm font-bold text-rose-600 hover:text-rose-700 underline"
+                >
+                  Call {orientation.emergency_contact_phone}
+                </a>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Audio Reassurance and Close buttons */}

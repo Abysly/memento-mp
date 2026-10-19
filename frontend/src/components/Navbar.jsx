@@ -27,7 +27,7 @@ export default function Navbar({
   setTextSize,
   voiceEnabled,
   setVoiceEnabled,
-  patientName = 'Eleanor',
+  patientName = null,
   patientAvatar = 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80',
   mode = 'patient',
   setMode,
@@ -77,7 +77,11 @@ export default function Navbar({
               </span>
             </div>
             <p className="text-xs text-slate-500 font-medium">
-              Guiding <span className="font-bold text-slate-700">{patientName}</span> with warmth & memory
+              {patientName ? (
+                <>Guiding <span className="font-bold text-slate-700">{patientName}</span> with warmth & memory</>
+              ) : (
+                <>Memory & cognitive care companion</>
+              )}
             </p>
           </div>
         </div>
@@ -118,11 +122,11 @@ export default function Navbar({
           >
             <img
               src={formatImageUrl(patientAvatar)}
-              alt={patientName}
+              alt={patientName || 'Profile'}
               className="w-6 h-6 rounded-full object-cover border border-amber-300 group-hover:scale-105 transition-transform"
             />
             <span className="text-xs font-bold text-slate-800 group-hover:text-rose-600 hidden md:inline">
-              {patientName}
+              {patientName || 'Profile'}
             </span>
             <Settings className="w-3.5 h-3.5 text-slate-500 group-hover:text-rose-600 group-hover:rotate-45 transition-transform" />
           </button>

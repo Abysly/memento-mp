@@ -127,7 +127,7 @@ function MapAutoBounds({ bounds, center }) {
 }
 
 export default function JourneyMap({ orientation, voiceEnabled = true }) {
-  const patientName = orientation?.preferred_name || 'Eleanor';
+  const patientName = orientation?.preferred_name || null;
 
   // State: Data from backend
   const [historyLocations, setHistoryLocations] = useState([]);
@@ -520,7 +520,7 @@ export default function JourneyMap({ orientation, voiceEnabled = true }) {
             Live Journey & Safe Zone
           </h1>
           <p className="text-sm sm:text-base text-slate-600 mt-1 max-w-2xl">
-            Watch real-time walked routes, live GPS coordinates, and distance traveled. Eleanor is gently guided and always protected within her safe-zone perimeter.
+            Watch real-time walked routes, live GPS coordinates, and distance traveled. {patientName ? `${patientName} is` : 'You are'} gently guided and always protected within your safe-zone perimeter.
           </p>
         </div>
 
@@ -575,7 +575,7 @@ export default function JourneyMap({ orientation, voiceEnabled = true }) {
                 ⚠️ Safe-Zone Perimeter Notice
               </h3>
               <p className="text-sm text-rose-100 font-medium">
-                Eleanor is {distanceFromHome}m from home ({distanceFromHome - (geofence?.radius_meters || 500)}m outside safe zone perimeter).
+                {patientName || 'Patient'} is {distanceFromHome}m from home ({distanceFromHome - (geofence?.radius_meters || 500)}m outside safe zone perimeter).
               </p>
             </div>
           </div>
@@ -701,20 +701,37 @@ export default function JourneyMap({ orientation, voiceEnabled = true }) {
         {/* Card 4: Safe Zone Perimeter Distance */}
         <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center gap-4">
           <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-            isPerimeterBreached
+            !geofence && !currentStatus?.current_location && !liveCoords
+              ? 'bg-slate-100 text-slate-500'
+              : isPerimeterBreached
               ? 'bg-rose-100 text-rose-600'
               : 'bg-emerald-100 text-emerald-600'
           }`}>
-            {isPerimeterBreached ? <ShieldAlert className="w-6 h-6" /> : <ShieldCheck className="w-6 h-6" />}
+            {!geofence && !currentStatus?.current_location && !liveCoords ? (
+              <Compass className="w-6 h-6" />
+            ) : isPerimeterBreached ? (
+              <ShieldAlert className="w-6 h-6" />
+            ) : (
+              <ShieldCheck className="w-6 h-6" />
+            )}
           </div>
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Perimeter Status</p>
-            <p className={`text-base font-extrabold truncate ${isPerimeterBreached ? 'text-rose-600' : 'text-emerald-700'}`}>
-              {isPerimeterBreached ? 'Outside Boundary' : 'Safe Inside'}
-            </p>
-            <p className="text-xs text-slate-500 truncate">
-              {distanceFromHome}m from Home ({geofence?.radius_meters || 500}m radius)
-            </p>
+            {!geofence && !currentStatus?.current_location && !liveCoords ? (
+              <>
+                <p className="text-base font-extrabold text-slate-700 truncate">No location set</p>
+                <p className="text-xs text-slate-500 truncate">No current location information is available.</p>
+              </>
+            ) : (
+              <>
+                <p className={`text-base font-extrabold truncate ${isPerimeterBreached ? 'text-rose-600' : 'text-emerald-700'}`}>
+                  {isPerimeterBreached ? 'Outside Boundary' : 'Safe Inside'}
+                </p>
+                <p className="text-xs text-slate-500 truncate">
+                  {distanceFromHome}m from Home ({geofence?.radius_meters || 500}m radius)
+                </p>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -745,7 +762,7 @@ export default function JourneyMap({ orientation, voiceEnabled = true }) {
           <button
             onClick={handleSetCurrentAsHome}
             className="px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs sm:text-sm transition flex items-center gap-2 cursor-pointer"
-            title="Calibrate Eleanor's Home safe-zone radius to your current GPS position"
+            title="Calibrate Home safe-zone radius to your current GPS position"
           >
             <Home className="w-4 h-4 text-emerald-600" />
             <span>Set Current Location as Home Base</span>

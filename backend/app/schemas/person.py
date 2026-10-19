@@ -5,13 +5,16 @@ from typing import Optional
 class PersonBase(BaseModel):
     name: str
     relationship: str
+    gender: Optional[str] = None
+    date_of_birth: Optional[str] = None
+    age: Optional[int] = None
     bio: Optional[str] = None
     key_memories_summary: Optional[str] = None
     phone_number: Optional[str] = None
     photo_url: Optional[str] = None
     last_seen: Optional[str] = None
     family_role: Optional[str] = "family"
-    related_to: Optional[str] = "Eleanor Vance"
+    related_to: Optional[str] = None
     generation: Optional[int] = 1
 
 class PersonCreate(PersonBase):
@@ -28,6 +31,9 @@ class FamilyTreeNode(BaseModel):
     id: str
     name: str
     relationship: str
+    gender: Optional[str] = None
+    date_of_birth: Optional[str] = None
+    age: Optional[int] = None
     bio: Optional[str] = None
     key_memories_summary: Optional[str] = None
     photo_url: Optional[str] = None
@@ -47,6 +53,6 @@ class FamilyTreeEdge(BaseModel):
     relationship_type: str  # "parent_child", "grandparent_grandchild", "extended", "care_circle"
 
 class FamilyTreeResponse(BaseModel):
-    patient_name: str
+    patient_name: Optional[str] = None
     nodes: list[FamilyTreeNode]
     edges: list[FamilyTreeEdge]

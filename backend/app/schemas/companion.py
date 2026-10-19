@@ -15,7 +15,7 @@ class CompanionChatResponse(BaseModel):
     tags: Optional[List[str]] = []
 
 class KnowledgeTagsResponse(BaseModel):
-    patient_name: str
+    patient_name: Optional[str] = None
     total_tags: int
     categories: Dict[str, List[Dict[str, Any]]]
     all_tags: List[str]

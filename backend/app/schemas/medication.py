@@ -7,12 +7,12 @@ class MedicationBase(BaseModel):
     purpose: Optional[str] = "Health & Wellness"
     dosage: str
     pill_type: Optional[str] = "tablet"
-    pill_color: Optional[str] = "white"
+    pill_color: Optional[str] = None
     time_of_day: Optional[str] = "Morning"
     scheduled_time: Optional[str] = "8:30 AM"
     with_food: Optional[bool] = True
     instructions: Optional[str] = None
-    prescribed_by: Optional[str] = "Dr. Linda Evans"
+    prescribed_by: Optional[str] = None
     is_active: Optional[bool] = True
 
 class MedicationCreate(MedicationBase):

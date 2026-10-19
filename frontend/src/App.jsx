@@ -124,7 +124,7 @@ function App() {
         setTextSize={setTextSize}
         voiceEnabled={voiceEnabled}
         setVoiceEnabled={setVoiceEnabled}
-        patientName={orientation?.preferred_name || 'Eleanor'}
+        patientName={orientation?.preferred_name || null}
         patientAvatar={orientation?.avatar_url}
         mode={mode}
         setMode={setMode}
@@ -137,7 +137,7 @@ function App() {
           <div className="flex flex-col items-center justify-center py-24 space-y-4">
             <div className="w-16 h-16 rounded-full border-4 border-rose-400 border-t-transparent animate-spin" />
             <p className="text-xl font-bold font-serif-warm text-slate-700">
-              Opening {orientation?.preferred_name || 'Eleanor'}'s Memento Vault...
+              {orientation?.preferred_name ? `Opening ${orientation.preferred_name}'s Memento Vault...` : 'Opening Memento Vault...'}
             </p>
           </div>
         ) : mode === 'caregiver' ? (
@@ -180,6 +180,7 @@ function App() {
             {activeTab === 'people' && (
               <FamiliarPeople
                 people={people}
+                patientProfile={orientation}
                 onFilterMemoriesByPerson={handleFilterMemoriesByPerson}
               />
             )}
@@ -192,7 +193,7 @@ function App() {
 
             {activeTab === 'companion' && (
               <AskMemento
-                patientName={orientation?.preferred_name || 'Eleanor'}
+                patientName={orientation?.preferred_name || null}
                 onNavigateTab={setActiveTab}
               />
             )}
@@ -224,8 +225,12 @@ function App() {
             </span>
           </div>
           <div className="flex items-center gap-4">
-            <span>Caregiver Contact: {orientation?.emergency_contact_phone || '(555) 234-5678'}</span>
-            <span>•</span>
+            {orientation?.emergency_contact_phone && (
+              <>
+                <span>Caregiver Contact: {orientation.emergency_contact_phone}</span>
+                <span>•</span>
+              </>
+            )}
             <button
               onClick={() => setIsGroundingOpen(true)}
               className="text-rose-600 font-bold hover:underline"

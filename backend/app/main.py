@@ -29,22 +29,44 @@ def run_migrations():
                 cursor.execute("ALTER TABLE people ADD COLUMN related_to VARCHAR(100)")
             if existing_cols and "generation" not in existing_cols:
                 cursor.execute("ALTER TABLE people ADD COLUMN generation INTEGER DEFAULT 1")
+            if existing_cols and "gender" not in existing_cols:
+                cursor.execute("ALTER TABLE people ADD COLUMN gender VARCHAR(50)")
+            if existing_cols and "date_of_birth" not in existing_cols:
+                cursor.execute("ALTER TABLE people ADD COLUMN date_of_birth VARCHAR(50)")
+            if existing_cols and "age" not in existing_cols:
+                cursor.execute("ALTER TABLE people ADD COLUMN age INTEGER")
 
             # Migrate patient_profile columns
             cursor.execute("PRAGMA table_info(patient_profile)")
             profile_res = cursor.fetchall()
             profile_cols = [row[1] for row in profile_res]
             if profile_cols:
+                if "gender" not in profile_cols:
+                    cursor.execute("ALTER TABLE patient_profile ADD COLUMN gender VARCHAR(50)")
+                if "date_of_birth" not in profile_cols:
+                    cursor.execute("ALTER TABLE patient_profile ADD COLUMN date_of_birth VARCHAR(50)")
+                if "age" not in profile_cols:
+                    cursor.execute("ALTER TABLE patient_profile ADD COLUMN age INTEGER")
                 if "emergency_contact_relation" not in profile_cols:
-                    cursor.execute("ALTER TABLE patient_profile ADD COLUMN emergency_contact_relation VARCHAR(100) DEFAULT 'Daughter'")
+                    cursor.execute("ALTER TABLE patient_profile ADD COLUMN emergency_contact_relation VARCHAR(100)")
                 if "avatar_url" not in profile_cols:
-                    cursor.execute("ALTER TABLE patient_profile ADD COLUMN avatar_url VARCHAR(500) DEFAULT 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80'")
+                    cursor.execute("ALTER TABLE patient_profile ADD COLUMN avatar_url VARCHAR(500)")
                 if "diagnosis_stage" not in profile_cols:
-                    cursor.execute("ALTER TABLE patient_profile ADD COLUMN diagnosis_stage VARCHAR(100) DEFAULT 'Mild Cognitive Impairment'")
+                    cursor.execute("ALTER TABLE patient_profile ADD COLUMN diagnosis_stage VARCHAR(100) DEFAULT 'Cognitive Support'")
                 if "is_active" not in profile_cols:
                     cursor.execute("ALTER TABLE patient_profile ADD COLUMN is_active BOOLEAN DEFAULT 1")
                 if "enabled_features" not in profile_cols:
                     cursor.execute("ALTER TABLE patient_profile ADD COLUMN enabled_features TEXT DEFAULT '{\"today\":true,\"memories\":true,\"people\":true,\"journey\":true,\"scanner\":true,\"companion\":true,\"games\":true,\"addMemory\":true,\"voice\":true,\"reassurance\":true}'")
+
+            # Migrate medications columns
+            cursor.execute("PRAGMA table_info(medications)")
+            med_res = cursor.fetchall()
+            med_cols = [row[1] for row in med_res]
+            if med_cols:
+                if "patient_id" not in med_cols:
+                    cursor.execute("ALTER TABLE medications ADD COLUMN patient_id INTEGER")
+                if "user_id" not in med_cols:
+                    cursor.execute("ALTER TABLE medications ADD COLUMN user_id VARCHAR(50) DEFAULT 'eleanor'")
 
             conn.connection.commit()
         except Exception as e:
@@ -55,10 +77,14 @@ Base.metadata.create_all(bind=engine)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: Seed initial data and warm up face recognizer
+    # Startup: Initialize DB session and conditionally seed demo data if explicitly opted-in
     db = SessionLocal()
     try:
-        seed_database(db)
+        if os.getenv("SEED_DEMO_DATA", "false").lower() in ("true", "1", "yes"):
+            print("[INFO] SEED_DEMO_DATA enabled. Populating initial demo data...")
+            seed_database(db)
+        else:
+            print("[INFO] Automatic demo data seeding disabled. Preserving database state.")
     finally:
         db.close()
 

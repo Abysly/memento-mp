@@ -23,6 +23,7 @@ import {
   formatImageUrl,
 } from '../services/api';
 import CaregiverMedicationTab from './CaregiverMedicationTab';
+import { calculateAgeFromDob } from './ProfileSettingsModal';
 
 export default function CaregiverPortal({
   memories = [],
@@ -32,7 +33,7 @@ export default function CaregiverPortal({
   onSwitchToPatientView,
   onOpenProfileSettings,
 }) {
-  const patientName = orientation?.preferred_name || 'Eleanor';
+  const patientName = orientation?.preferred_name || 'Patient';
   const [activeSubTab, setActiveSubTab] = useState('upload'); // 'upload', 'manage', 'people', 'medications'
 
   // Form states for memory upload
@@ -56,6 +57,9 @@ export default function CaregiverPortal({
   // Form states for new Person
   const [newPersonName, setNewPersonName] = useState('');
   const [newPersonRole, setNewPersonRole] = useState('');
+  const [newPersonGender, setNewPersonGender] = useState('');
+  const [newPersonDob, setNewPersonDob] = useState('');
+  const [newPersonAge, setNewPersonAge] = useState('');
   const [newPersonBio, setNewPersonBio] = useState('');
   const [newPersonMemories, setNewPersonMemories] = useState('');
   const [newPersonPhone, setNewPersonPhone] = useState('');
@@ -144,7 +148,7 @@ export default function CaregiverPortal({
         emotions: 'Warm, Loving, Peaceful',
       });
 
-      setSaveSuccessMsg(`Memory "${title}" saved to Eleanor's vault!`);
+      setSaveSuccessMsg(`Memory "${title}" saved to ${patientName}'s vault!`);
       // Reset form
       setTitle('');
       setPhotoFile(null);
@@ -165,7 +169,7 @@ export default function CaregiverPortal({
   };
 
   const handleDelete = async (id) => {
-    if (confirm('Are you sure you want to remove this memory from Eleanor’s vault?')) {
+    if (confirm(`Are you sure you want to remove this memory from ${patientName}’s vault?`)) {
       await deleteMemory(id);
       if (onDataChanged) onDataChanged();
     }
@@ -179,6 +183,9 @@ export default function CaregiverPortal({
       await createPerson({
         name: newPersonName,
         relationship: newPersonRole,
+        gender: newPersonGender || null,
+        date_of_birth: newPersonDob || null,
+        age: newPersonAge ? parseInt(newPersonAge, 10) : null,
         bio: newPersonBio,
         key_memories_summary: newPersonMemories,
         phone_number: newPersonPhone,
@@ -188,9 +195,12 @@ export default function CaregiverPortal({
         last_seen: 'Recently',
       });
 
-      setPersonSaveSuccess(`Added ${newPersonName} to Eleanor’s familiar circle!`);
+      setPersonSaveSuccess(`Added ${newPersonName} to ${patientName}’s familiar circle!`);
       setNewPersonName('');
       setNewPersonRole('');
+      setNewPersonGender('');
+      setNewPersonDob('');
+      setNewPersonAge('');
       setNewPersonBio('');
       setNewPersonMemories('');
       setNewPersonPhone('');
@@ -303,7 +313,7 @@ export default function CaregiverPortal({
               Upload Family Photo & Generate Memory Story
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              The AI will automatically scan for familiar faces (e.g. Hari, Abhijith) and generate a gentle 2nd-person narrative for Eleanor.
+              The AI will automatically scan for familiar faces and generate a gentle 2nd-person narrative for {patientName}.
             </p>
           </div>
 
@@ -501,7 +511,7 @@ export default function CaregiverPortal({
                     rows={4}
                     value={aiStory}
                     onChange={(e) => setAiStory(e.target.value)}
-                    placeholder="Click 'Generate AI Story' or write a loving 2nd-person story for Eleanor..."
+                    placeholder={`Click 'Generate AI Story' or write a loving 2nd-person story for ${patientName}...`}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm font-serif-warm"
                   />
                 </div>
@@ -515,7 +525,7 @@ export default function CaregiverPortal({
                 className="px-6 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-md transition flex items-center gap-2"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Publish to Eleanor's Vault</span>
+                <span>Publish to {patientName}'s Vault</span>
               </button>
             </div>
           </form>
@@ -530,35 +540,39 @@ export default function CaregiverPortal({
             Review or remove past memories if details need correcting.
           </p>
 
-          <div className="divide-y divide-slate-100">
-            {memories.map((mem) => (
-              <div key={mem.id} className="py-4 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-14 h-14 rounded-xl overflow-hidden bg-slate-100 shrink-0">
-                    <img
-                      src={formatImageUrl(mem.image_url)}
-                      alt={mem.title}
-                      className="w-full h-full object-cover"
-                    />
+          {memories.length === 0 ? (
+            <p className="text-sm text-slate-400 py-8 text-center font-medium">No memories have been added yet.</p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {memories.map((mem) => (
+                <div key={mem.id} className="py-4 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-14 h-14 rounded-xl overflow-hidden bg-slate-100 shrink-0">
+                      <img
+                        src={formatImageUrl(mem.image_url)}
+                        alt={mem.title}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-slate-900 text-base">{mem.title}</h4>
+                      <p className="text-xs text-slate-500">
+                        {mem.era} • {mem.date_occurred} • {mem.tagged_people || 'Family'}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="font-bold text-slate-900 text-base">{mem.title}</h4>
-                    <p className="text-xs text-slate-500">
-                      {mem.era} • {mem.date_occurred} • {mem.tagged_people || 'Family'}
-                    </p>
-                  </div>
-                </div>
 
-                <button
-                  onClick={() => handleDelete(mem.id)}
-                  className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl transition"
-                  title="Remove memory"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
+                  <button
+                    onClick={() => handleDelete(mem.id)}
+                    className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl transition"
+                    title="Remove memory"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -568,7 +582,7 @@ export default function CaregiverPortal({
           <div>
             <h2 className="text-xl font-bold text-slate-900">Add New Loved One to Directory</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Enter their name, relationship role (*e.g. Your Daughter, Primary Caregiver*), and photo so the face recognizer and companion can guide Eleanor.
+              Enter their name, relationship role (*e.g. Your Daughter, Primary Caregiver*), and photo so the face recognizer and companion can guide {patientName}.
             </p>
           </div>
 
@@ -606,6 +620,60 @@ export default function CaregiverPortal({
                 placeholder="e.g. Your Son, Your Physical Therapist"
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 text-sm"
               />
+            </div>
+
+            {/* Gender, Date of Birth, Age row */}
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                Gender
+              </label>
+              <select
+                value={newPersonGender}
+                onChange={(e) => setNewPersonGender(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-rose-400 text-sm"
+              >
+                <option value="">Select Gender...</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Non-binary">Non-binary</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                  Date of Birth
+                </label>
+                <input
+                  type="date"
+                  value={newPersonDob}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setNewPersonDob(val);
+                    if (val) {
+                      const calculated = calculateAgeFromDob(val);
+                      setNewPersonAge(calculated !== '' ? String(calculated) : '');
+                    }
+                  }}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1 flex items-center justify-between">
+                  <span>Age</span>
+                  {newPersonAge && <span className="text-[10px] text-rose-600 font-semibold lowercase">calc</span>}
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="130"
+                  value={newPersonAge}
+                  onChange={(e) => setNewPersonAge(e.target.value)}
+                  placeholder="Age"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 text-sm"
+                />
+              </div>
             </div>
 
             <div className="sm:col-span-2">

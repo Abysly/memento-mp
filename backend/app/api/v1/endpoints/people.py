@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from typing import List
 from app.core.database import get_db
 from app.models.person import Person
+from app.models.orientation import PatientProfile
 from app.schemas.person import (
     PersonCreate,
     PersonResponse,
@@ -17,19 +18,29 @@ router = APIRouter(prefix="/people", tags=["people"])
 def get_family_tree(db: Session = Depends(get_db)):
     """
     Returns structured nodes and edges for the Interactive Family Tree / Relationship Graph.
-    Connects Eleanor Vance (You) at the root/center to children, grandchildren, and companions.
+    Connects the patient (You) at the root/center to children, grandchildren, and companions.
     """
     db_people = db.query(Person).order_by(Person.generation.asc(), Person.id.asc()).all()
+    profile = db.query(PatientProfile).filter(PatientProfile.is_active == True).first()
 
-    # 1. Root Patient Node (Eleanor)
+    if not db_people and not profile:
+        return FamilyTreeResponse(nodes=[], edges=[])
+
+    patient_name = (profile.preferred_name or profile.full_name) if profile else "You"
+    patient_avatar = profile.avatar_url if profile else None
+
+    # 1. Root Patient Node
     patient_node = FamilyTreeNode(
         id="eleanor",
-        name="Eleanor Vance",
+        name=f"{patient_name} (You)",
         relationship="Center of Our Family (You)",
-        bio="You are safe, loved, and the warm anchor of our family. Everyone here loves and cares for you deeply.",
-        key_memories_summary="Decades of sweet family holidays, baking apple pies, mountain tea walks, and watching everyone grow.",
-        photo_url="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80",
-        phone_number=None,
+        gender=profile.gender if profile else None,
+        date_of_birth=profile.date_of_birth if profile else None,
+        age=profile.age if profile else None,
+        bio="You are safe, loved, and the warm anchor of our family. Everyone here cares for you deeply.",
+        key_memories_summary="Decades of sweet family holidays and cherished moments.",
+        photo_url=patient_avatar,
+        phone_number=profile.emergency_contact_phone if profile else None,
         last_seen="Always at home with you",
         family_role="patient",
         generation=0,
@@ -42,11 +53,11 @@ def get_family_tree(db: Session = Depends(get_db)):
     edges = []
 
     # Track node positions dynamically
-    gen1_people = [p for p in db_people if (p.generation == 1 or p.family_role in ("child", "nephew", "care_circle", "sibling"))]
-    gen2_people = [p for p in db_people if (p.generation == 2 or p.family_role in ("grandchild",))]
+    gen1_people = [p for p in db_people if (p.generation == 1 or p.family_role in ("child", "nephew", "care_circle", "sibling", "parent"))]
+    gen2_people = [p for p in db_people if (p.generation == 2 or p.family_role in ("grandchild", "grandparent"))]
     other_people = [p for p in db_people if p not in gen1_people and p not in gen2_people]
 
-    # Layout Generation 1 (Children, Nephews, Care Circle)
+    # Layout Generation 1
     gen1_spacing = 260.0
     gen1_start_x = max(100.0, 450.0 - ((len(gen1_people) - 1) * gen1_spacing) / 2.0)
 
@@ -62,6 +73,9 @@ def get_family_tree(db: Session = Depends(get_db)):
                 id=node_id,
                 name=person.name,
                 relationship=person.relationship,
+                gender=person.gender,
+                date_of_birth=person.date_of_birth,
+                age=person.age,
                 bio=person.bio,
                 key_memories_summary=person.key_memories_summary,
                 photo_url=person.photo_url,
@@ -75,7 +89,7 @@ def get_family_tree(db: Session = Depends(get_db)):
             )
         )
 
-        # Edge from Eleanor to Generation 1
+        # Edge from Patient to Generation 1
         rel_type = "care_circle" if person.family_role == "care_circle" else "parent_child"
         edge_label = person.relationship.replace("Your ", "")
         edges.append(
@@ -88,9 +102,8 @@ def get_family_tree(db: Session = Depends(get_db)):
             )
         )
 
-    # Layout Generation 2 (Grandchildren branching from parents)
+    # Layout Generation 2 (Grandchildren / Grandparents)
     gen2_spacing = 240.0
-    # Group grandchildren by related_to parent
     gen2_start_x = 150.0
     for idx, person in enumerate(gen2_people):
         node_id = f"person-{person.id}"
@@ -102,6 +115,9 @@ def get_family_tree(db: Session = Depends(get_db)):
                 id=node_id,
                 name=person.name,
                 relationship=person.relationship,
+                gender=person.gender,
+                date_of_birth=person.date_of_birth,
+                age=person.age,
                 bio=person.bio,
                 key_memories_summary=person.key_memories_summary,
                 photo_url=person.photo_url,
@@ -119,8 +135,6 @@ def get_family_tree(db: Session = Depends(get_db)):
         parent_source_id = "eleanor"
         if person.related_to and person.related_to in gen1_x_map:
             parent_source_id = gen1_x_map[person.related_to][0]
-        elif "Sarah" in (person.related_to or "") and "Sarah Vance" in gen1_x_map:
-            parent_source_id = gen1_x_map["Sarah Vance"][0]
 
         edges.append(
             FamilyTreeEdge(
@@ -142,6 +156,9 @@ def get_family_tree(db: Session = Depends(get_db)):
                 id=node_id,
                 name=person.name,
                 relationship=person.relationship,
+                gender=person.gender,
+                date_of_birth=person.date_of_birth,
+                age=person.age,
                 bio=person.bio,
                 key_memories_summary=person.key_memories_summary,
                 photo_url=person.photo_url,
@@ -165,7 +182,7 @@ def get_family_tree(db: Session = Depends(get_db)):
         )
 
     return FamilyTreeResponse(
-        patient_name="Eleanor Vance",
+        patient_name=patient_name,
         nodes=nodes,
         edges=edges
     )
@@ -183,14 +200,23 @@ def get_person(person_id: int, db: Session = Depends(get_db)):
 
 @router.post("/", response_model=PersonResponse)
 def create_person(person_in: PersonCreate, db: Session = Depends(get_db)):
+    from app.api.v1.endpoints.orientation import calculate_age_from_dob
+    computed_age = person_in.age if person_in.age is not None else calculate_age_from_dob(person_in.date_of_birth)
+
     person = Person(
         name=person_in.name,
         relationship=person_in.relationship,
+        gender=person_in.gender,
+        date_of_birth=person_in.date_of_birth,
+        age=computed_age,
         bio=person_in.bio,
         key_memories_summary=person_in.key_memories_summary,
         phone_number=person_in.phone_number,
         photo_url=person_in.photo_url,
-        last_seen=person_in.last_seen
+        last_seen=person_in.last_seen,
+        family_role=person_in.family_role or "family",
+        related_to=person_in.related_to,
+        generation=person_in.generation or 1
     )
     db.add(person)
     db.commit()

@@ -18,6 +18,9 @@ class RoutineUpdate(BaseModel):
 class PatientProfileBase(BaseModel):
     full_name: str
     preferred_name: str
+    gender: Optional[str] = None
+    date_of_birth: Optional[str] = None
+    age: Optional[int] = None
     home_address: Optional[str] = None
     room_details: Optional[str] = None
     emergency_contact_name: Optional[str] = None
@@ -34,6 +37,9 @@ class PatientProfileCreate(PatientProfileBase):
 class PatientProfileUpdate(BaseModel):
     full_name: Optional[str] = None
     preferred_name: Optional[str] = None
+    gender: Optional[str] = None
+    date_of_birth: Optional[str] = None
+    age: Optional[int] = None
     home_address: Optional[str] = None
     room_details: Optional[str] = None
     emergency_contact_name: Optional[str] = None
@@ -54,17 +60,20 @@ class PatientProfileResponse(PatientProfileBase):
 
 class OrientationResponse(BaseModel):
     id: Optional[int] = None
-    patient_name: str
-    preferred_name: str
+    patient_name: Optional[str] = None
+    preferred_name: Optional[str] = None
+    gender: Optional[str] = None
+    date_of_birth: Optional[str] = None
+    age: Optional[int] = None
     avatar_url: Optional[str] = None
-    home_address: str
-    room_details: str
-    emergency_contact_name: str
-    emergency_contact_phone: str
+    home_address: Optional[str] = None
+    room_details: Optional[str] = None
+    emergency_contact_name: Optional[str] = None
+    emergency_contact_phone: Optional[str] = None
     emergency_contact_relation: Optional[str] = None
-    caregiver_note: str
+    caregiver_note: Optional[str] = None
     diagnosis_stage: Optional[str] = None
-    is_active: Optional[bool] = True
+    is_active: Optional[bool] = False
     enabled_features: Optional[str] = None
     date_display: str
     time_display: str

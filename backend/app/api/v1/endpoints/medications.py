@@ -5,6 +5,7 @@ from typing import List
 
 from app.core.database import get_db
 from app.models.medication import Medication, MedicationLog
+from app.models.orientation import PatientProfile
 from app.schemas.medication import (
     MedicationCreate,
     MedicationResponse,
@@ -74,10 +75,13 @@ def get_today_medications(db: Session = Depends(get_db)):
     total_count = len(items)
     adherence = int((taken_count / total_count * 100)) if total_count > 0 else 100
 
+    profile = db.query(PatientProfile).filter(PatientProfile.is_active == True).first()
+    name_greeting = f", {profile.preferred_name}" if (profile and profile.preferred_name) else ""
+
     if total_count == 0:
         encouragement = "No medications scheduled for today. Rest easy!"
     elif taken_count == total_count:
-        encouragement = "Wonderful, Eleanor! You have taken all your pills for today. Everything is taken care of."
+        encouragement = f"Wonderful{name_greeting}! You have taken all your pills for today. Everything is taken care of."
     elif taken_count == 0:
         encouragement = f"You have {total_count} gentle pill reminders today. Take your time with a warm glass of water."
     else:
@@ -139,7 +143,9 @@ def take_medication(medication_id: int, db: Session = Depends(get_db)):
     )
 
     time_display = now.strftime("%I:%M %p").lstrip("0")
-    message = f"Good job, Eleanor! You've taken your {med.name}. You are doing wonderful."
+    profile = db.query(PatientProfile).filter(PatientProfile.is_active == True).first()
+    name_greeting = f", {profile.preferred_name}" if (profile and profile.preferred_name) else ""
+    message = f"Good job{name_greeting}! You've taken your {med.name}. You are doing wonderful."
 
     return MedicationTakeResponse(
         success=True,
@@ -188,7 +194,7 @@ def create_medication(med_in: MedicationCreate, db: Session = Depends(get_db)):
         scheduled_time=med_in.scheduled_time or "8:30 AM",
         with_food=med_in.with_food if med_in.with_food is not None else True,
         instructions=med_in.instructions,
-        prescribed_by=med_in.prescribed_by or "Dr. Linda Evans",
+        prescribed_by=med_in.prescribed_by,
         is_active=med_in.is_active if med_in.is_active is not None else True,
     )
     db.add(med)
