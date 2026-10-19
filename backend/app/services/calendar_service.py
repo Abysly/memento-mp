@@ -141,7 +141,10 @@ def get_merged_schedule(db: Session, date_str: str, patient_id: Optional[int] = 
             ScheduleItemResponse(
                 id=f"routine-{r.id}",
                 raw_id=r.id,
+                source_id=r.id,
                 item_type="recurring_routine",
+                is_recurring=True,
+                is_skipped=False,
                 title=item_title,
                 time_str=item_time,
                 start_time=item_time,
@@ -175,7 +178,10 @@ def get_merged_schedule(db: Session, date_str: str, patient_id: Optional[int] = 
                 ScheduleItemResponse(
                     id=f"event-{ev.id}",
                     raw_id=ev.id,
+                    source_id=ev.id,
                     item_type="note",
+                    is_recurring=False,
+                    is_skipped=False,
                     title=ev.title,
                     time_str=ev.start_time,
                     start_time=ev.start_time,
@@ -201,7 +207,10 @@ def get_merged_schedule(db: Session, date_str: str, patient_id: Optional[int] = 
                 ScheduleItemResponse(
                     id=f"event-{ev.id}",
                     raw_id=ev.id,
+                    source_id=ev.id,
                     item_type=item_type,
+                    is_recurring=False,
+                    is_skipped=False,
                     title=ev.title,
                     time_str=ev.start_time or ("All Day" if ev.is_all_day else None),
                     start_time=ev.start_time,

@@ -14,6 +14,11 @@ class CompanionChatResponse(BaseModel):
     related_location_name: Optional[str] = None
     tags: Optional[List[str]] = []
 
+    @property
+    def response(self) -> str:
+        return self.reply
+
+
 class KnowledgeTagsResponse(BaseModel):
     patient_name: Optional[str] = None
     total_tags: int

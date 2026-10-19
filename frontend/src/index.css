@@ -25,3 +25,19 @@
 .animate-breathe {
   animation: breathe 8s ease-in-out infinite;
 }
+
+/* Subtle, senior-friendly horizontal scrollbar for desktop */
+.tabs-scrollbar::-webkit-scrollbar {
+  height: 5px;
+}
+.tabs-scrollbar::-webkit-scrollbar-track {
+  background: rgba(245, 230, 211, 0.4);
+  border-radius: 9999px;
+}
+.tabs-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(217, 119, 6, 0.35);
+  border-radius: 9999px;
+}
+.tabs-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(217, 119, 6, 0.6);
+}

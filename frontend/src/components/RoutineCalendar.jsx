@@ -374,11 +374,33 @@ export default function RoutineCalendar({
     }
   };
 
+  // Safely extract numeric ID from an object, hyphenated ID string (e.g. "event-14"), or integer
+  const extractNumericId = (val) => {
+    if (val === null || val === undefined) return null;
+    if (typeof val === 'number') return isNaN(val) ? null : val;
+    if (typeof val === 'object') {
+      const candidate = val.raw_id ?? val.id ?? val.source_id;
+      return extractNumericId(candidate);
+    }
+    if (typeof val === 'string') {
+      if (val.includes('-')) {
+        const parts = val.split('-');
+        const parsed = parseInt(parts[parts.length - 1], 10);
+        return isNaN(parsed) ? null : parsed;
+      }
+      const parsed = parseInt(val, 10);
+      return isNaN(parsed) ? null : parsed;
+    }
+    return null;
+  };
+
   // Toggle routine enabled
   const handleToggleRoutineEnabled = async (routineId) => {
+    const id = extractNumericId(routineId);
+    if (!id) return;
     try {
-      const updated = await toggleCalendarRoutineEnabled(routineId);
-      setRoutines((prev) => prev.map((r) => (r.id === routineId ? updated : r)));
+      const updated = await toggleCalendarRoutineEnabled(id);
+      setRoutines((prev) => prev.map((r) => (r.id === id ? updated : r)));
       showStatus('success', `Routine ${updated.is_enabled ? 'enabled' : 'disabled'}`);
       loadDaySchedule(selectedDateStr);
     } catch (err) {
@@ -388,7 +410,13 @@ export default function RoutineCalendar({
   };
 
   // Delete routine
-  const handleDeleteRoutine = async (routineId) => {
+  const handleDeleteRoutine = async (idOrItem) => {
+    const routineId = extractNumericId(idOrItem);
+    if (!routineId) {
+      console.error('handleDeleteRoutine: Invalid routine ID provided', idOrItem);
+      showStatus('error', 'Could not identify routine to delete');
+      return;
+    }
     if (!window.confirm('Are you sure you want to delete this recurring routine?')) return;
     try {
       await deleteCalendarRoutine(routineId);
@@ -397,12 +425,18 @@ export default function RoutineCalendar({
       loadDaySchedule(selectedDateStr);
     } catch (err) {
       console.error('Error deleting routine:', err);
-      showStatus('error', 'Could not delete routine');
+      showStatus('error', err.response?.data?.detail || 'Could not delete routine');
     }
   };
 
   // Delete event
-  const handleDeleteEvent = async (eventId) => {
+  const handleDeleteEvent = async (idOrItem) => {
+    const eventId = extractNumericId(idOrItem);
+    if (!eventId) {
+      console.error('handleDeleteEvent: Invalid event ID provided', idOrItem);
+      showStatus('error', 'Could not identify calendar event to delete');
+      return;
+    }
     if (!window.confirm('Are you sure you want to delete this calendar item?')) return;
     try {
       await deleteCalendarEvent(eventId);
@@ -411,12 +445,18 @@ export default function RoutineCalendar({
       loadDaySchedule(selectedDateStr);
     } catch (err) {
       console.error('Error deleting event:', err);
-      showStatus('error', 'Could not delete event');
+      showStatus('error', err.response?.data?.detail || 'Could not delete event');
     }
   };
 
   // Single date exception: skip routine today
-  const handleSkipRoutineToday = async (routineId) => {
+  const handleSkipRoutineToday = async (idOrItem) => {
+    const routineId = extractNumericId(idOrItem);
+    if (!routineId) {
+      console.error('handleSkipRoutineToday: Invalid routine ID provided', idOrItem);
+      showStatus('error', 'Could not identify routine to skip');
+      return;
+    }
     try {
       await createRoutineException(routineId, selectedDateStr, {
         action: 'skip',
@@ -426,19 +466,25 @@ export default function RoutineCalendar({
       loadDaySchedule(selectedDateStr);
     } catch (err) {
       console.error('Error skipping routine:', err);
-      showStatus('error', 'Could not skip routine');
+      showStatus('error', err.response?.data?.detail || 'Could not skip routine');
     }
   };
 
   // Single date exception: restore skipped routine
-  const handleRestoreRoutineToday = async (routineId) => {
+  const handleRestoreRoutineToday = async (idOrItem) => {
+    const routineId = extractNumericId(idOrItem);
+    if (!routineId) {
+      console.error('handleRestoreRoutineToday: Invalid routine ID provided', idOrItem);
+      showStatus('error', 'Could not identify routine to restore');
+      return;
+    }
     try {
       await deleteRoutineException(routineId, selectedDateStr);
       showStatus('success', `Routine restored for ${selectedDateStr}`);
       loadDaySchedule(selectedDateStr);
     } catch (err) {
       console.error('Error restoring routine:', err);
-      showStatus('error', 'Could not restore routine');
+      showStatus('error', err.response?.data?.detail || 'Could not restore routine');
     }
   };
 
@@ -899,8 +945,8 @@ export default function RoutineCalendar({
                   </div>
                 ) : daySchedule.items.length > 0 ? (
                   daySchedule.items.map((item, idx) => {
-                    const isRoutine = item.is_recurring;
-                    const isSkipped = item.is_skipped;
+                    const isRoutine = item.item_type === 'recurring_routine' || Boolean(item.is_recurring);
+                    const isSkipped = Boolean(item.is_skipped);
 
                     return (
                       <div
@@ -1018,7 +1064,7 @@ export default function RoutineCalendar({
                             {isRoutine ? (
                               isSkipped ? (
                                 <button
-                                  onClick={() => handleRestoreRoutineToday(item.source_id)}
+                                  onClick={() => handleRestoreRoutineToday(item)}
                                   className="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition"
                                   title="Restore routine for today"
                                 >
@@ -1026,7 +1072,7 @@ export default function RoutineCalendar({
                                 </button>
                               ) : (
                                 <button
-                                  onClick={() => handleSkipRoutineToday(item.source_id)}
+                                  onClick={() => handleSkipRoutineToday(item)}
                                   className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-100 hover:text-rose-800 text-slate-600 text-xs font-bold transition"
                                   title="Skip this activity on this specific date only"
                                 >
@@ -1046,7 +1092,7 @@ export default function RoutineCalendar({
                                   <Edit2 className="w-4 h-4" />
                                 </button>
                                 <button
-                                  onClick={() => handleDeleteEvent(item.source_id)}
+                                  onClick={() => handleDeleteEvent(item)}
                                   className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
                                   title="Delete Event"
                                 >
@@ -1105,7 +1151,7 @@ export default function RoutineCalendar({
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-sm text-slate-900">{note.title}</span>
                         <button
-                          onClick={() => handleDeleteEvent(note.id)}
+                          onClick={() => handleDeleteEvent(note)}
                           className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-600 transition"
                           title="Delete Note"
                         >
@@ -1512,8 +1558,9 @@ function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSa
         event_type: eventType,
       };
 
-      if (eventItem?.id) {
-        await updateCalendarEvent(eventItem.id, payload);
+      const eventId = extractNumericId(eventItem);
+      if (eventId) {
+        await updateCalendarEvent(eventId, payload);
       } else {
         await createCalendarEvent(payload);
       }
@@ -1791,8 +1838,9 @@ function RoutineModal({ isOpen, onClose, routineItem, onSaved }) {
         reminder_minutes_before: reminderEnabled ? Number(reminderMinutesBefore) : 0,
       };
 
-      if (routineItem?.id) {
-        await updateCalendarRoutine(routineItem.id, payload);
+      const routineId = extractNumericId(routineItem);
+      if (routineId) {
+        await updateCalendarRoutine(routineId, payload);
       } else {
         await createCalendarRoutine(payload);
       }

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState, useEffect, useCallback } from 'react';
 import {
   Compass,
   Calendar,
@@ -14,6 +14,8 @@ import {
   Shield,
   PlusCircle,
   Navigation,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { stopSpeech } from '../utils/speech';
 import { formatImageUrl } from '../services/api';
@@ -50,6 +52,62 @@ export default function Navbar({
   const visibleTabs = allPatientTabs.filter(
     (tab) => enabledFeatures[tab.featureKey] !== false
   );
+
+  const navRef = useRef(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const checkScroll = useCallback(() => {
+    const el = navRef.current;
+    if (!el) return;
+    const { scrollLeft, scrollWidth, clientWidth } = el;
+    setCanScrollLeft(scrollLeft > 8);
+    setCanScrollRight(scrollLeft + clientWidth < scrollWidth - 8);
+  }, []);
+
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el) return;
+    checkScroll();
+    el.addEventListener('scroll', checkScroll, { passive: true });
+    window.addEventListener('resize', checkScroll);
+    return () => {
+      el.removeEventListener('scroll', checkScroll);
+      window.removeEventListener('resize', checkScroll);
+    };
+  }, [checkScroll, visibleTabs]);
+
+  // Convert mouse wheel scroll on Windows/Desktop directly to horizontal scroll
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el) return;
+
+    const handleWheel = (e) => {
+      if (e.deltaY !== 0 && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    };
+
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleWheel);
+  }, []);
+
+  // Auto-scroll active tab into view when activeTab changes
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el) return;
+    const activeBtn = el.querySelector(`[data-tab-id="${activeTab}"]`);
+    if (activeBtn) {
+      activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  }, [activeTab]);
+
+  const scrollTabs = (offset) => {
+    if (navRef.current) {
+      navRef.current.scrollBy({ left: offset, behavior: 'smooth' });
+    }
+  };
 
   const handleToggleVoice = () => {
     if (voiceEnabled) {
@@ -197,9 +255,40 @@ export default function Navbar({
 
       {/* Primary Navigation Tabs (Only shown in Patient Mode for uncluttered simplicity) */}
       {mode === 'patient' && visibleTabs.length > 0 && (
-        <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 border-t border-slate-100 py-1 overflow-visible">
+        <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 border-t border-slate-100 py-1 relative">
+          {/* Left Arrow & Fade Mask for Desktop/Windows scrolling */}
+          {canScrollLeft && (
+            <div className="absolute left-0 top-0 bottom-0 z-10 flex items-center pl-1 sm:pl-3 bg-gradient-to-r from-white via-white/95 to-transparent pr-5 pointer-events-none">
+              <button
+                type="button"
+                onClick={() => scrollTabs(-240)}
+                className="w-8 h-8 rounded-full bg-white border border-amber-200/90 shadow-md hover:bg-amber-100 text-slate-700 flex items-center justify-center transition pointer-events-auto hover:scale-105 active:scale-95 cursor-pointer"
+                aria-label="Scroll tabs left"
+                title="Scroll left"
+              >
+                <ChevronLeft className="w-5 h-5 text-amber-800" />
+              </button>
+            </div>
+          )}
+
+          {/* Right Arrow & Fade Mask for Desktop/Windows scrolling */}
+          {canScrollRight && (
+            <div className="absolute right-0 top-0 bottom-0 z-10 flex items-center pr-1 sm:pr-3 bg-gradient-to-l from-white via-white/95 to-transparent pl-5 pointer-events-none">
+              <button
+                type="button"
+                onClick={() => scrollTabs(240)}
+                className="w-8 h-8 rounded-full bg-white border border-amber-200/90 shadow-md hover:bg-amber-100 text-slate-700 flex items-center justify-center transition pointer-events-auto hover:scale-105 active:scale-95 animate-pulse cursor-pointer"
+                aria-label="Scroll tabs right"
+                title="Scroll right to see more tabs"
+              >
+                <ChevronRight className="w-5 h-5 text-amber-800" />
+              </button>
+            </div>
+          )}
+
           <nav
-            className="flex items-center space-x-1 sm:space-x-2 overflow-x-auto py-3 pb-4 px-1 scrollbar-none"
+            ref={navRef}
+            className="flex items-center space-x-1.5 sm:space-x-2 overflow-x-auto py-2.5 pb-3 px-1 scroll-smooth tabs-scrollbar select-none"
             aria-label="Main Navigation"
           >
             {visibleTabs.map((tab) => {
@@ -209,6 +298,7 @@ export default function Navbar({
               return (
                 <button
                   key={tab.id}
+                  data-tab-id={tab.id}
                   onClick={() => {
                     if (isAdd) {
                       onOpenAddModal();
@@ -216,7 +306,7 @@ export default function Navbar({
                       setActiveTab(tab.id);
                     }
                   }}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-sm sm:text-base whitespace-nowrap transition-all ${
+                  className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl font-bold text-sm sm:text-base whitespace-nowrap transition-all shrink-0 ${
                     isAdd
                       ? 'bg-amber-100 text-amber-950 hover:bg-amber-200 border border-amber-300'
                       : isActive

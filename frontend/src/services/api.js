@@ -225,13 +225,25 @@ export const createCalendarRoutine = async (routineData) => {
   return response.data;
 };
 
+const cleanNumericId = (id) => {
+  if (id === null || id === undefined) return id;
+  if (typeof id === 'object') return id.raw_id ?? id.id ?? id.source_id;
+  if (typeof id === 'string' && id.includes('-')) {
+    const parts = id.split('-');
+    return parts[parts.length - 1];
+  }
+  return id;
+};
+
 export const updateCalendarRoutine = async (id, routineData) => {
-  const response = await API.put(`/calendar/routines/${id}`, routineData);
+  const cleanId = cleanNumericId(id);
+  const response = await API.put(`/calendar/routines/${cleanId}`, routineData);
   return response.data;
 };
 
 export const deleteCalendarRoutine = async (id) => {
-  const response = await API.delete(`/calendar/routines/${id}`);
+  const cleanId = cleanNumericId(id);
+  const response = await API.delete(`/calendar/routines/${cleanId}`);
   return response.data;
 };
 
@@ -241,19 +253,22 @@ export const reorderCalendarRoutines = async (routineIds) => {
 };
 
 export const toggleCalendarRoutineEnabled = async (id) => {
-  const response = await API.post(`/calendar/routines/${id}/toggle-enabled`);
+  const cleanId = cleanNumericId(id);
+  const response = await API.post(`/calendar/routines/${cleanId}/toggle-enabled`);
   return response.data;
 };
 
 export const createRoutineException = async (id, dateStr, exceptionData) => {
-  const response = await API.post(`/calendar/routines/${id}/exception`, exceptionData, {
+  const cleanId = cleanNumericId(id);
+  const response = await API.post(`/calendar/routines/${cleanId}/exception`, exceptionData, {
     params: { date_str: dateStr },
   });
   return response.data;
 };
 
 export const deleteRoutineException = async (id, dateStr) => {
-  const response = await API.delete(`/calendar/routines/${id}/exception/${dateStr}`);
+  const cleanId = cleanNumericId(id);
+  const response = await API.delete(`/calendar/routines/${cleanId}/exception/${dateStr}`);
   return response.data;
 };
 
@@ -268,17 +283,20 @@ export const createCalendarEvent = async (eventData) => {
 };
 
 export const getCalendarEventDetail = async (id) => {
-  const response = await API.get(`/calendar/events/${id}`);
+  const cleanId = cleanNumericId(id);
+  const response = await API.get(`/calendar/events/${cleanId}`);
   return response.data;
 };
 
 export const updateCalendarEvent = async (id, eventData) => {
-  const response = await API.put(`/calendar/events/${id}`, eventData);
+  const cleanId = cleanNumericId(id);
+  const response = await API.put(`/calendar/events/${cleanId}`, eventData);
   return response.data;
 };
 
 export const deleteCalendarEvent = async (id) => {
-  const response = await API.delete(`/calendar/events/${id}`);
+  const cleanId = cleanNumericId(id);
+  const response = await API.delete(`/calendar/events/${cleanId}`);
   return response.data;
 };
 

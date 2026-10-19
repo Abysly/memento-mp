@@ -433,15 +433,15 @@ class CompanionService:
         analysis = analyze_medication_query(message, db)
         med_safety_prompt = build_medication_safety_instructions(analysis)
 
-        schedule_analysis = analyze_schedule_query(message, db)
-        schedule_xml = build_schedule_grounding_xml(schedule_analysis, db, patient_name)
-        schedule_safety_prompt = build_schedule_safety_instructions(schedule_analysis)
-
         # Build comprehensive linked knowledge tags
         kb = self.build_linked_knowledge_tags(db)
         patient_name = kb["patient_name"]
         xml_context = kb["xml_context"]
         p_data = kb["profile_data"]
+
+        schedule_analysis = analyze_schedule_query(message, db)
+        schedule_xml = build_schedule_grounding_xml(schedule_analysis, db, patient_name)
+        schedule_safety_prompt = build_schedule_safety_instructions(schedule_analysis)
 
         client = self._get_client()
 
@@ -984,4 +984,58 @@ THERAPEUTIC INTERACTION PRINCIPLES:
 
         return f"{intro}{sensory_details}{anecdote_text}{closing}"
 
+    def _generate_safe_offline_schedule_response(
+        self,
+        query: str,
+        db: Session,
+        patient: Optional[PatientProfile] = None,
+    ) -> CompanionChatResponse:
+        """
+        Public/internal helper to generate a safe, grounded offline schedule response.
+        Enforces:
+        - Never invent events, appointments, or times.
+        - Never claim an activity was completed without confirmation.
+        - Distinguish recurring routines from one-time events.
+        - Disclose conflicts if present.
+        """
+        schedule_analysis = analyze_schedule_query(query, db)
+        target_date = schedule_analysis.primary_date or datetime.utcnow().strftime("%Y-%m-%d")
+
+        schedule = get_merged_schedule(db, target_date)
+        if schedule.items:
+            routine_items = [it for it in schedule.items if it.item_type == "recurring_routine"]
+            event_items = [it for it in schedule.items if it.item_type != "recurring_routine"]
+
+            parts = []
+            if routine_items:
+                r_summary = ", ".join([f"{it.title} at {it.time_str}" for it in routine_items])
+                parts.append(f"Your routine includes {r_summary}")
+            if event_items:
+                ev_summary = ", ".join([f"{it.title} at {it.time_str or it.start_time or 'scheduled time'}" for it in event_items])
+                parts.append(f"You also have {ev_summary}")
+
+            conflict_parts = []
+            for it in schedule.items:
+                if it.has_conflict:
+                    conflict_parts.append(f"Note: '{it.title}' overlaps with {', '.join(it.conflict_with)}.")
+
+            conflict_clause = (" " + " ".join(conflict_parts)) if conflict_parts else ""
+
+            reply = f"{'. '.join(parts)}.{conflict_clause} I cannot verify whether any activity has already been completed from your records."
+            return CompanionChatResponse(
+                reply=reply,
+                tone="guiding",
+                suggested_questions=["What is my routine today?", "What medicines do I take?", "Who is in my family?"],
+                tags=[f"Schedule: {schedule.date_display}"],
+            )
+        else:
+            reply = f"You have no activities or special events scheduled for {schedule.date_display} in your calendar records."
+            return CompanionChatResponse(
+                reply=reply,
+                tone="reassuring",
+                suggested_questions=["What is my routine today?", "Who is visiting me?"],
+                tags=[f"Schedule: None for {target_date}"],
+            )
+
 companion_service = CompanionService()
+

@@ -123,7 +123,10 @@ class CalendarEventResponse(CalendarEventBase):
 class ScheduleItemResponse(BaseModel):
     id: str # unique frontend key, e.g. "routine-2" or "event-14"
     raw_id: int
+    source_id: Optional[int] = None
     item_type: str # "recurring_routine" | "date_event" | "date_routine" | "note"
+    is_recurring: bool = False
+    is_skipped: bool = False
     title: str
     time_str: Optional[str] = None
     start_time: Optional[str] = None
