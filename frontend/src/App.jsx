@@ -59,7 +59,6 @@ function App() {
       return DEFAULT_FEATURES;
     }
   });
-  const [textSize, setTextSize] = useState('normal'); // 'normal', 'large', 'xlarge'
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [activeReminders, setActiveReminders] = useState([]);
@@ -207,17 +206,9 @@ function App() {
     }
   };
 
-  // Scalable font size class for senior accessibility
-  const textSizeClass =
-    textSize === 'xlarge'
-      ? 'text-lg [&_p]:text-lg [&_h1]:text-3xl [&_h2]:text-2xl [&_h3]:text-xl'
-      : textSize === 'large'
-      ? 'text-base [&_p]:text-base [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg'
-      : 'text-sm';
-
   return (
     <div
-      className={`w-full h-full h-screen h-[100dvh] min-h-screen m-0 p-0 rounded-none bg-[#F7F7F5] text-[#37384F] overflow-hidden flex flex-col lg:flex-row relative transition-all duration-200 ${textSizeClass}`}
+      className="w-full h-full h-screen h-[100dvh] min-h-screen m-0 p-0 rounded-none bg-[#F7F7F5] text-[#37384F] overflow-hidden flex flex-col lg:flex-row relative transition-all duration-200"
     >
       {/* Area 1: Narrow, full-height sage-green navigation sidebar on the left */}
       <div className="hidden lg:block h-full shrink-0">
@@ -414,43 +405,6 @@ function App() {
                   {voiceEnabled ? <Volume2 className="w-4 h-4 text-[#89BE88]" /> : <VolumeX className="w-4 h-4" />}
                 </button>
               )}
-
-              {/* Text Size Scaler */}
-              <div className="flex items-center bg-[#EDEDED] rounded-xl p-0.5 border border-transparent text-xs font-semibold">
-                <button
-                  onClick={() => setTextSize('normal')}
-                  className={`px-2 py-1 rounded-lg transition ${
-                    textSize === 'normal'
-                      ? 'bg-white shadow-xs text-[#37384F]'
-                      : 'text-[#9AA5B5] hover:text-[#37384F]'
-                  }`}
-                  title="Standard text"
-                >
-                  A
-                </button>
-                <button
-                  onClick={() => setTextSize('large')}
-                  className={`px-2 py-1 rounded-lg transition ${
-                    textSize === 'large'
-                      ? 'bg-white shadow-xs text-[#89BE88] font-bold'
-                      : 'text-[#9AA5B5] hover:text-[#37384F]'
-                  }`}
-                  title="Large text"
-                >
-                  A+
-                </button>
-                <button
-                  onClick={() => setTextSize('xlarge')}
-                  className={`px-2 py-1 rounded-lg transition ${
-                    textSize === 'xlarge'
-                      ? 'bg-white shadow-xs text-[#89BE88] font-black'
-                      : 'text-[#9AA5B5] hover:text-[#37384F]'
-                  }`}
-                  title="Extra large text"
-                >
-                  A++
-                </button>
-              </div>
 
               {/* Mode Indicator Badge */}
               <button

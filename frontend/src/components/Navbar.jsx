@@ -26,8 +26,6 @@ export default function Navbar({
   onOpenGrounding,
   onOpenAddModal,
   onOpenProfileSettings,
-  textSize,
-  setTextSize,
   voiceEnabled,
   setVoiceEnabled,
   patientName = null,
@@ -207,37 +205,6 @@ export default function Navbar({
               <span className="hidden lg:inline">{voiceEnabled ? 'Voice On' : 'Voice Off'}</span>
             </button>
           )}
-
-          {/* Text Size Scaler */}
-          <div className="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200 text-xs font-semibold">
-            <button
-              onClick={() => setTextSize('normal')}
-              className={`px-2 py-1 rounded-lg transition ${
-                textSize === 'normal' ? 'bg-white shadow-xs text-slate-900' : 'text-slate-500 hover:text-slate-800'
-              }`}
-              title="Standard text size"
-            >
-              A
-            </button>
-            <button
-              onClick={() => setTextSize('large')}
-              className={`px-2 py-1 rounded-lg transition ${
-                textSize === 'large' ? 'bg-white shadow-xs text-indigo-700 font-bold' : 'text-slate-500 hover:text-slate-800'
-              }`}
-              title="Large text size"
-            >
-              A+
-            </button>
-            <button
-              onClick={() => setTextSize('xlarge')}
-              className={`px-2 py-1 rounded-lg transition ${
-                textSize === 'xlarge' ? 'bg-white shadow-xs text-indigo-800 font-extrabold text-sm' : 'text-slate-500 hover:text-slate-800'
-              }`}
-              title="Extra large text size"
-            >
-              A++
-            </button>
-          </div>
 
           {/* Calming Panic / Reassurance Button (Hidden if reassurance feature disabled) */}
           {enabledFeatures.reassurance !== false && (
