@@ -1,43 +1,73 @@
 @import "tailwindcss";
 @import "@xyflow/react/dist/style.css";
 
-@layer base {
-  body {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  }
+:root {
+  --color-sage: #89BE88;
+  --color-sage-hover: #7EAF7D;
+  --color-sage-active: #6FA26E;
+  --color-workspace: #F7F7F5;
+  --color-primary-text: #37384F;
+  --color-secondary-text: #9AA5B5;
+  --color-subtle-border: #EAEAEC;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  color: #37384F;
+  background-color: #F7F7F5;
+}
+
+#root {
+  width: 100%;
+  height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  overflow: hidden;
 }
 
 .font-serif-warm {
-  font-family: 'Lora', Georgia, serif;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 }
 
-@keyframes breathe {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.8;
-  }
-  50% {
-    transform: scale(1.15);
-    opacity: 1;
-  }
+/* Subtle, clean custom scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
-
-.animate-breathe {
-  animation: breathe 8s ease-in-out infinite;
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
 }
-
-/* Subtle, senior-friendly horizontal scrollbar for desktop */
-.tabs-scrollbar::-webkit-scrollbar {
-  height: 5px;
-}
-.tabs-scrollbar::-webkit-scrollbar-track {
-  background: rgba(245, 230, 211, 0.4);
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #D8DFD8;
   border-radius: 9999px;
 }
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #BCC5BC;
+}
+
+/* Tab scrollbar */
+.tabs-scrollbar::-webkit-scrollbar {
+  height: 4px;
+}
+.tabs-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
 .tabs-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(217, 119, 6, 0.35);
+  background: #CBD5E1;
   border-radius: 9999px;
 }
 .tabs-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(217, 119, 6, 0.6);
+  background: #94A3B8;
 }

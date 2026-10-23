@@ -216,105 +216,96 @@ export default function CaregiverPortal({
   return (
     <div className="space-y-8 animate-fade-in max-w-5xl mx-auto">
       {/* Top Banner */}
-      <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="bg-white rounded-2xl p-6 border border-[#EAEAEC] shadow-[0_2px_12px_rgba(55,56,79,0.02)] flex flex-col md:flex-row md:items-center justify-between gap-5">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 text-xs font-bold mb-2">
-            <Heart className="w-3.5 h-3.5 fill-rose-400" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#89BE88]/15 text-[#4A7B49] text-xs font-bold mb-1.5">
+            <Heart className="w-3.5 h-3.5 fill-[#89BE88] text-[#89BE88]" />
             <span>Caregiver & Family Portal</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold font-serif-warm tracking-tight">
+          <h2 className="text-xl sm:text-2xl font-extrabold text-[#37384F] tracking-tight">
             Managing {patientName}'s Memory Vault
-          </h1>
-          <p className="text-sm text-slate-300 mt-1 max-w-xl">
-            Upload family photos remotely, verify face tags, draft comforting stories, and customize {patientName}'s cognitive features.
+          </h2>
+          <p className="text-xs text-[#9AA5B5] mt-0.5 max-w-xl">
+            Upload family photos, verify face tags, draft comforting stories, and customize {patientName}'s cognitive features.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
+        <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
           {onOpenProfileSettings && (
             <button
               onClick={onOpenProfileSettings}
-              className="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-md transition flex items-center gap-2"
+              className="px-3.5 py-2 rounded-xl bg-[#F7F7F5] hover:bg-white border border-[#EAEAEC] text-[#37384F] font-bold text-xs shadow-xs transition flex items-center gap-1.5"
             >
-              <Settings className="w-4 h-4" />
+              <Settings className="w-3.5 h-3.5 text-[#89BE88]" />
               <span>Profile & Features</span>
             </button>
           )}
           <button
             onClick={onSwitchToPatientView}
-            className="px-5 py-2.5 rounded-2xl bg-white text-slate-900 hover:bg-slate-100 font-bold text-sm shadow-md transition"
+            className="px-4 py-2 rounded-xl bg-[#89BE88] hover:bg-[#7FAF7E] text-white font-bold text-xs shadow-xs transition"
           >
-            View {patientName}'s Screen →
+            View {patientName}'s Screen &rarr;
           </button>
         </div>
       </div>
 
       {/* Subtabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-3 overflow-x-auto">
+      <div className="flex items-center gap-1.5 border-b border-[#EAEAEC] pb-3 overflow-x-auto custom-scrollbar">
         <button
           onClick={() => setActiveSubTab('upload')}
-          className={`px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
             activeSubTab === 'upload'
-              ? 'bg-rose-500 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
+              ? 'bg-[#89BE88] text-white shadow-xs'
+              : 'text-[#37384F] hover:bg-[#F7F7F5]'
           }`}
         >
-          <Upload className="w-4 h-4" />
+          <Upload className="w-3.5 h-3.5" />
           <span>Upload & Craft Story</span>
         </button>
         <button
           onClick={() => setActiveSubTab('manage')}
-          className={`px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
             activeSubTab === 'manage'
-              ? 'bg-rose-500 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
+              ? 'bg-[#89BE88] text-white shadow-xs'
+              : 'text-[#37384F] hover:bg-[#F7F7F5]'
           }`}
         >
-          <FileText className="w-4 h-4" />
-          <span>Existing Memories ({memories.length})</span>
+          <FileText className="w-3.5 h-3.5" />
+          <span>Memories ({memories.length})</span>
         </button>
         <button
           onClick={() => setActiveSubTab('people')}
-          className={`px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
             activeSubTab === 'people'
-              ? 'bg-rose-500 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
+              ? 'bg-[#89BE88] text-white shadow-xs'
+              : 'text-[#37384F] hover:bg-[#F7F7F5]'
           }`}
         >
-          <UserPlus className="w-4 h-4" />
-          <span>Loved Ones Directory ({people.length})</span>
+          <UserPlus className="w-3.5 h-3.5" />
+          <span>Loved Ones ({people.length})</span>
         </button>
         <button
           onClick={() => setActiveSubTab('medications')}
-          className={`px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
             activeSubTab === 'medications'
-              ? 'bg-rose-500 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
+              ? 'bg-[#89BE88] text-white shadow-xs'
+              : 'text-[#37384F] hover:bg-[#F7F7F5]'
           }`}
         >
-          <AlertCircle className="w-4 h-4" />
+          <AlertCircle className="w-3.5 h-3.5" />
           <span>Medications</span>
         </button>
         <button
           onClick={() => setActiveSubTab('calendar')}
-          className={`px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
             activeSubTab === 'calendar'
-              ? 'bg-rose-500 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
+              ? 'bg-[#89BE88] text-white shadow-xs'
+              : 'text-[#37384F] hover:bg-[#F7F7F5]'
           }`}
         >
-          <Calendar className="w-4 h-4" />
+          <Calendar className="w-3.5 h-3.5" />
           <span>Routines & Calendar</span>
         </button>
-        {onOpenProfileSettings && (
-          <button
-            onClick={onOpenProfileSettings}
-            className="px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 text-amber-800 hover:bg-amber-100 bg-amber-50 border border-amber-200 ml-auto"
-          >
-            <Settings className="w-4 h-4 text-amber-600" />
-            <span>Profile & Feature Settings</span>
-          </button>
-        )}
       </div>
 
       {/* Tab 1: Upload & Craft Story */}

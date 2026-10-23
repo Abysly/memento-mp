@@ -476,24 +476,24 @@ export default function ProfileSettingsModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/60 backdrop-blur-sm overflow-y-auto animate-fade-in">
-      <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-amber-100 overflow-hidden my-8 flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-xs overflow-y-auto animate-fade-in select-none">
+      <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-[#EAEAEC] overflow-hidden my-6 flex flex-col max-h-[88vh] text-[#37384F]">
         {/* Header */}
-        <div className="px-6 py-5 bg-gradient-to-r from-amber-50 via-rose-50 to-orange-50 border-b border-amber-200/60 flex items-center justify-between">
+        <div className="px-6 py-4 bg-white border-b border-[#EAEAEC] flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-rose-500 to-amber-500 flex items-center justify-center text-white shadow-md">
-              <Sliders className="w-6 h-6" />
+            <div className="w-10 h-10 rounded-xl bg-[#89BE88] flex items-center justify-center text-white shadow-xs">
+              <Sliders className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-2xl font-bold font-serif-warm text-slate-900">
+                <h3 className="text-xl font-extrabold text-[#37384F] tracking-tight">
                   Profile & System Settings
-                </h2>
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-semibold">
+                </h3>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#89BE88]/15 text-[#4A7B49] font-bold">
                   Personalized Care
                 </span>
               </div>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-[#9AA5B5]">
                 Switch user profiles, update personal memory anchors, and customize enabled features
               </p>
             </div>
@@ -501,21 +501,21 @@ export default function ProfileSettingsModal({
 
           <button
             onClick={onClose}
-            className="w-10 h-10 rounded-full bg-white/80 hover:bg-white text-slate-500 hover:text-slate-800 flex items-center justify-center transition shadow-sm"
+            className="w-8 h-8 rounded-full bg-[#F7F7F5] hover:bg-[#EDEDED] text-[#37384F] flex items-center justify-center transition"
             aria-label="Close modal"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Tab Selector */}
-        <div className="flex items-center gap-2 px-6 pt-4 border-b border-slate-200 bg-slate-50">
+        <div className="flex items-center gap-2 px-6 pt-3 border-b border-[#EAEAEC] bg-[#F7F7F5]">
           <button
             onClick={() => setActiveTab('profiles')}
-            className={`flex items-center gap-2 px-4 py-2.5 border-b-2 font-bold text-sm transition ${
+            className={`flex items-center gap-2 px-4 py-2 border-b-2 font-bold text-xs sm:text-sm transition ${
               activeTab === 'profiles'
-                ? 'border-rose-500 text-rose-600'
-                : 'border-transparent text-slate-600 hover:text-slate-900'
+                ? 'border-[#89BE88] text-[#89BE88]'
+                : 'border-transparent text-[#9AA5B5] hover:text-[#37384F]'
             }`}
           >
             <Users className="w-4 h-4" />
@@ -523,10 +523,10 @@ export default function ProfileSettingsModal({
           </button>
           <button
             onClick={() => setActiveTab('features')}
-            className={`flex items-center gap-2 px-4 py-2.5 border-b-2 font-bold text-sm transition ${
+            className={`flex items-center gap-2 px-4 py-2 border-b-2 font-bold text-xs sm:text-sm transition ${
               activeTab === 'features'
-                ? 'border-rose-500 text-rose-600'
-                : 'border-transparent text-slate-600 hover:text-slate-900'
+                ? 'border-[#89BE88] text-[#89BE88]'
+                : 'border-transparent text-[#9AA5B5] hover:text-[#37384F]'
             }`}
           >
             <Sliders className="w-4 h-4" />

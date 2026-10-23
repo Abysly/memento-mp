@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import Navbar from './components/Navbar';
+import Sidebar from './components/Sidebar';
+import ContextualRightPanel from './components/ContextualRightPanel';
 import OrientationBoard from './components/OrientationBoard';
 import MemoryTimeline from './components/MemoryTimeline';
 import FamiliarPeople from './components/FamiliarPeople';
 import FaceScanner from './components/FaceScanner';
 import AskMemento from './components/AskMemento';
-import CognitiveGames from './components/CognitiveGames';
 import MemoryQuiz from './components/MemoryQuiz';
 import GroundingModal from './components/GroundingModal';
 import AddMemoryModal from './components/AddMemoryModal';
@@ -14,8 +14,27 @@ import CaregiverPortal from './components/CaregiverPortal';
 import ProfileSettingsModal from './components/ProfileSettingsModal';
 import RoutineCalendar from './components/RoutineCalendar';
 import { DEFAULT_FEATURES } from './utils/constants';
-import { getMemories, getPeople, getOrientation, getDueReminders, dismissReminder } from './services/api';
-import { Heart, Bell, X as CloseIcon } from 'lucide-react';
+import {
+  getMemories,
+  getPeople,
+  getOrientation,
+  getDueReminders,
+  dismissReminder,
+} from './services/api';
+import {
+  Search,
+  Volume2,
+  VolumeX,
+  Shield,
+  HeartHandshake,
+  Calendar as CalendarIcon,
+  Menu,
+  X as CloseIcon,
+  PanelRightClose,
+  PanelRightOpen,
+  Bell,
+} from 'lucide-react';
+import { stopSpeech } from './utils/speech';
 
 function App() {
   const [mode, setMode] = useState('patient'); // 'patient' or 'caregiver'
@@ -29,6 +48,9 @@ function App() {
   const [isGroundingOpen, setIsGroundingOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isProfileSettingsOpen, setIsProfileSettingsOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isRightPanelOpen, setIsRightPanelOpen] = useState(true);
+
   const [enabledFeatures, setEnabledFeatures] = useState(() => {
     try {
       const cached = localStorage.getItem('memento_features');
@@ -40,6 +62,7 @@ function App() {
   const [textSize, setTextSize] = useState('normal'); // 'normal', 'large', 'xlarge'
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
+  const [activeReminders, setActiveReminders] = useState([]);
 
   // Initial data fetch
   useEffect(() => {
@@ -73,9 +96,6 @@ function App() {
     }
   };
 
-  // Due reminders polling state
-  const [activeReminders, setActiveReminders] = useState([]);
-
   // Check for due reminders periodically
   useEffect(() => {
     let isMounted = true;
@@ -84,33 +104,14 @@ function App() {
         const due = await getDueReminders();
         if (isMounted && Array.isArray(due) && due.length > 0) {
           setActiveReminders(due);
-          // Optional browser notification if granted
-          if (
-            typeof window !== 'undefined' &&
-            'Notification' in window &&
-            Notification.permission === 'granted'
-          ) {
-            due.forEach((rem) => {
-              try {
-                new Notification(`Reminder: ${rem.title || 'Memento Activity'}`, {
-                  body: `${rem.scheduled_time ? `${rem.scheduled_time} - ` : ''}${
-                    rem.description || 'Scheduled activity is due.'
-                  }`,
-                  icon: '/favicon.ico',
-                });
-              } catch (e) {
-                console.warn(e);
-              }
-            });
-          }
         }
       } catch (err) {
-        // Silently catch background polling errors
+        // Silently catch polling error
       }
     };
 
     checkReminders();
-    const interval = setInterval(checkReminders, 45000); // 45 seconds polling
+    const interval = setInterval(checkReminders, 45000);
     return () => {
       isMounted = false;
       clearInterval(interval);
@@ -140,10 +141,11 @@ function App() {
         'quiz',
         'games',
       ];
-      const nextTab = allowedOrder.find((tab) => {
-        if (tab === 'quiz') return enabledFeatures['games'] !== false;
-        return enabledFeatures[tab] !== false;
-      }) || 'today';
+      const nextTab =
+        allowedOrder.find((tab) => {
+          if (tab === 'quiz') return enabledFeatures['games'] !== false;
+          return enabledFeatures[tab] !== false;
+        }) || 'today';
       setActiveTab(nextTab);
     }
   }, [enabledFeatures, activeTab, mode]);
@@ -166,158 +168,449 @@ function App() {
     }
   };
 
-  // Re-fetch memories when filters change
   useEffect(() => {
     handleRefreshMemories();
   }, [selectedEra, selectedCategory, searchQuery]);
 
+  const handleToggleVoice = () => {
+    if (voiceEnabled) {
+      stopSpeech();
+      setVoiceEnabled(false);
+    } else {
+      setVoiceEnabled(true);
+    }
+  };
+
+  // Page Title mapping
+  const getPageTitle = () => {
+    if (mode === 'caregiver') return 'Caregiver Portal';
+    switch (activeTab) {
+      case 'today':
+        return 'Dashboard';
+      case 'calendar':
+        return 'Routines & Calendar';
+      case 'memories':
+        return 'Past Memories';
+      case 'people':
+        return "Who's Who";
+      case 'journey':
+        return 'Safe Zone & Journey Map';
+      case 'scanner':
+        return 'Face Recognition Scanner';
+      case 'companion':
+        return 'Ask Memento';
+      case 'quiz':
+      case 'games':
+        return 'Memory Recall Quiz';
+      default:
+        return 'Dashboard';
+    }
+  };
+
   // Scalable font size class for senior accessibility
   const textSizeClass =
     textSize === 'xlarge'
-      ? 'text-xl [&_p]:text-xl [&_h1]:text-4xl [&_h2]:text-3xl [&_h3]:text-2xl [&_h4]:text-xl'
+      ? 'text-lg [&_p]:text-lg [&_h1]:text-3xl [&_h2]:text-2xl [&_h3]:text-xl'
       : textSize === 'large'
-      ? 'text-lg [&_p]:text-lg [&_h1]:text-4xl [&_h2]:text-2xl [&_h3]:text-xl'
-      : 'text-base';
+      ? 'text-base [&_p]:text-base [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg'
+      : 'text-sm';
 
   return (
-    <div className={`min-h-screen bg-[#FAF7F2] text-slate-800 transition-all duration-200 ${textSizeClass}`}>
-      {/* Accessible Navigation Bar */}
-      <Navbar
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        onOpenGrounding={() => setIsGroundingOpen(true)}
-        onOpenAddModal={() => setIsAddModalOpen(true)}
-        onOpenProfileSettings={() => setIsProfileSettingsOpen(true)}
-        textSize={textSize}
-        setTextSize={setTextSize}
-        voiceEnabled={voiceEnabled}
-        setVoiceEnabled={setVoiceEnabled}
-        patientName={orientation?.preferred_name || null}
-        patientAvatar={orientation?.avatar_url}
-        mode={mode}
-        setMode={setMode}
-        enabledFeatures={enabledFeatures}
-      />
-
-      {/* Main Content Area */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-        {isLoading ? (
-          <div className="flex flex-col items-center justify-center py-24 space-y-4">
-            <div className="w-16 h-16 rounded-full border-4 border-rose-400 border-t-transparent animate-spin" />
-            <p className="text-xl font-bold font-serif-warm text-slate-700">
-              {orientation?.preferred_name ? `Opening ${orientation.preferred_name}'s Memento Vault...` : 'Opening Memento Vault...'}
-            </p>
-          </div>
-        ) : mode === 'caregiver' ? (
-          /* Caregiver / Family Portal Mode */
-          <CaregiverPortal
-            memories={memories}
-            people={people}
-            orientation={orientation}
-            onDataChanged={loadAllData}
-            onSwitchToPatientView={() => setMode('patient')}
+    <div
+      className={`w-full h-full h-screen h-[100dvh] min-h-screen m-0 p-0 rounded-none bg-[#F7F7F5] text-[#37384F] overflow-hidden flex flex-col lg:flex-row relative transition-all duration-200 ${textSizeClass}`}
+    >
+      {/* Area 1: Narrow, full-height sage-green navigation sidebar on the left */}
+      <div className="hidden lg:block h-full shrink-0">
+          <Sidebar
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            mode={mode}
+            setMode={setMode}
+            onOpenGrounding={() => setIsGroundingOpen(true)}
+            onOpenAddModal={() => setIsAddModalOpen(true)}
             onOpenProfileSettings={() => setIsProfileSettingsOpen(true)}
+            patientName={orientation?.preferred_name || null}
+            patientAvatar={orientation?.avatar_url}
+            enabledFeatures={enabledFeatures}
           />
-        ) : (
-          /* Patient Mode (Simplified & Distraction-Free) */
-          <>
-            {activeTab === 'today' && (
-              <OrientationBoard
-                orientation={orientation}
-                setOrientation={setOrientation}
-                onNavigateTab={setActiveTab}
-                onOpenGrounding={() => setIsGroundingOpen(true)}
-                voiceEnabled={voiceEnabled}
-              />
-            )}
+        </div>
 
-            {activeTab === 'calendar' && (
-              <RoutineCalendar
-                patientName={orientation?.preferred_name || null}
-                mode={mode}
-                onAskMementoQuestion={() => setActiveTab('companion')}
-              />
-            )}
-
-            {activeTab === 'memories' && (
-              <MemoryTimeline
-                memories={memories}
-                selectedCategory={selectedCategory}
-                setSelectedCategory={setSelectedCategory}
-                selectedEra={selectedEra}
-                setSelectedEra={setSelectedEra}
-                searchQuery={searchQuery}
-                setSearchQuery={setSearchQuery}
-                onOpenAddModal={() => setIsAddModalOpen(true)}
-                voiceEnabled={voiceEnabled}
-              />
-            )}
-
-            {activeTab === 'people' && (
-              <FamiliarPeople
-                people={people}
-                patientProfile={orientation}
-                onFilterMemoriesByPerson={handleFilterMemoriesByPerson}
-              />
-            )}
-
-            {activeTab === 'scanner' && (
-              <FaceScanner
-                onNavigateToPerson={(name) => handleFilterMemoriesByPerson(name)}
-              />
-            )}
-
-            {activeTab === 'companion' && (
-              <AskMemento
-                patientName={orientation?.preferred_name || null}
-                onNavigateTab={setActiveTab}
-              />
-            )}
-
-            {(activeTab === 'quiz' || activeTab === 'games') && (
-              <MemoryQuiz
-                onNavigateTab={setActiveTab}
-                onOpenAddModal={() => setIsAddModalOpen(true)}
-                voiceEnabled={voiceEnabled}
-                patientProfile={orientation}
-              />
-            )}
-
-            {activeTab === 'journey' && (
-              <JourneyMap
-                orientation={orientation}
-                voiceEnabled={voiceEnabled}
-              />
-            )}
-          </>
-        )}
-      </main>
-
-      {/* Reassurance Footer */}
-      <footer className="mt-16 border-t border-amber-200/60 bg-amber-50/50 py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-slate-500">
-          <div className="flex items-center gap-2 text-slate-700 font-medium">
-            <Heart className="w-4 h-4 text-rose-500 fill-rose-400" />
-            <span>
-              Memento is designed with love and patience for cognitive comfort and memory care.
-            </span>
+        {/* Mobile Header (Screens < lg) */}
+        <div className="lg:hidden bg-[#89BE88] text-white px-4 py-3 flex items-center justify-between shrink-0 select-none">
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              className="p-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white"
+              aria-label="Toggle menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <span className="font-extrabold text-lg tracking-tight">Memento</span>
           </div>
-          <div className="flex items-center gap-4">
-            {orientation?.emergency_contact_phone && (
-              <>
-                <span>Caregiver Contact: {orientation.emergency_contact_phone}</span>
-                <span>•</span>
-              </>
-            )}
+
+          <div className="flex items-center gap-2">
             <button
               onClick={() => setIsGroundingOpen(true)}
-              className="text-rose-600 font-bold hover:underline"
+              className="px-2.5 py-1 rounded-xl bg-white/20 text-xs font-bold hover:bg-white/30 transition"
             >
-              Need Reassurance?
+              Calm
+            </button>
+            <button
+              onClick={() => setIsProfileSettingsOpen(true)}
+              className="w-8 h-8 rounded-full overflow-hidden border border-white"
+            >
+              <img
+                src={orientation?.avatar_url || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80'}
+                alt="Profile"
+                className="w-full h-full object-cover"
+              />
             </button>
           </div>
         </div>
-      </footer>
+
+        {/* Mobile Navigation Drawer Dropdown */}
+        {isMobileMenuOpen && (
+          <div className="lg:hidden bg-[#89BE88] px-4 py-3 border-t border-white/20 space-y-1.5 z-50">
+            <button
+              onClick={() => {
+                setActiveTab('today');
+                setIsMobileMenuOpen(false);
+              }}
+              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+                activeTab === 'today' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
+              }`}
+            >
+              Dashboard
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('calendar');
+                setIsMobileMenuOpen(false);
+              }}
+              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+                activeTab === 'calendar' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
+              }`}
+            >
+              Routines & Calendar
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('memories');
+                setIsMobileMenuOpen(false);
+              }}
+              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+                activeTab === 'memories' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
+              }`}
+            >
+              Past Memories
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('people');
+                setIsMobileMenuOpen(false);
+              }}
+              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+                activeTab === 'people' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
+              }`}
+            >
+              Who's Who
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('journey');
+                setIsMobileMenuOpen(false);
+              }}
+              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+                activeTab === 'journey' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
+              }`}
+            >
+              Safe Zone & Journey
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('scanner');
+                setIsMobileMenuOpen(false);
+              }}
+              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+                activeTab === 'scanner' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
+              }`}
+            >
+              Face Scanner
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('companion');
+                setIsMobileMenuOpen(false);
+              }}
+              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+                activeTab === 'companion' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
+              }`}
+            >
+              Ask Memento
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('quiz');
+                setIsMobileMenuOpen(false);
+              }}
+              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+                activeTab === 'quiz' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
+              }`}
+            >
+              Memory Quiz
+            </button>
+            <button
+              onClick={() => {
+                setMode(mode === 'patient' ? 'caregiver' : 'patient');
+                setIsMobileMenuOpen(false);
+              }}
+              className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold bg-[#37384F] text-white mt-2"
+            >
+              Switch to {mode === 'patient' ? 'Caregiver Portal' : 'Patient View'}
+            </button>
+          </div>
+        )}
+
+        {/* Area 2: Larger, light neutral main workspace in the centre (#F7F7F5) */}
+        <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#F7F7F5]">
+          {/* Top Utility Header Bar */}
+          <header className="px-5 sm:px-8 pt-5 pb-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
+            {/* Search Input (Matching screenshot's compact rounded pill with search icon) */}
+            <div className="relative flex-1 max-w-sm sm:max-w-md">
+              <div className="flex items-center bg-[#EDEDED] hover:bg-white focus-within:bg-white border border-transparent focus-within:border-[#89BE88]/50 rounded-2xl px-3.5 py-2 transition-all">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search memories, loved ones, routines..."
+                  className="w-full bg-transparent text-xs sm:text-sm text-[#37384F] placeholder-[#9AA5B5] focus:outline-none pr-7"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (searchQuery && activeTab !== 'memories') setActiveTab('memories');
+                  }}
+                  className="text-[#37384F] hover:text-[#89BE88] transition"
+                  title="Search"
+                >
+                  <Search className="w-4 h-4 text-[#37384F]" />
+                </button>
+              </div>
+            </div>
+
+            {/* Utility Controls (Voice, Text Scaler, Mode, Panel Toggle) */}
+            <div className="flex items-center gap-2 sm:gap-3">
+              {/* Voice Narration Button */}
+              {enabledFeatures.voice !== false && (
+                <button
+                  onClick={handleToggleVoice}
+                  className={`p-2 rounded-xl border text-xs transition ${
+                    voiceEnabled
+                      ? 'bg-white border-[#EAEAEC] text-[#89BE88]'
+                      : 'bg-white/60 border-transparent text-[#9AA5B5]'
+                  }`}
+                  title={voiceEnabled ? 'Voice narration active' : 'Voice narration muted'}
+                >
+                  {voiceEnabled ? <Volume2 className="w-4 h-4 text-[#89BE88]" /> : <VolumeX className="w-4 h-4" />}
+                </button>
+              )}
+
+              {/* Text Size Scaler */}
+              <div className="flex items-center bg-[#EDEDED] rounded-xl p-0.5 border border-transparent text-xs font-semibold">
+                <button
+                  onClick={() => setTextSize('normal')}
+                  className={`px-2 py-1 rounded-lg transition ${
+                    textSize === 'normal'
+                      ? 'bg-white shadow-xs text-[#37384F]'
+                      : 'text-[#9AA5B5] hover:text-[#37384F]'
+                  }`}
+                  title="Standard text"
+                >
+                  A
+                </button>
+                <button
+                  onClick={() => setTextSize('large')}
+                  className={`px-2 py-1 rounded-lg transition ${
+                    textSize === 'large'
+                      ? 'bg-white shadow-xs text-[#89BE88] font-bold'
+                      : 'text-[#9AA5B5] hover:text-[#37384F]'
+                  }`}
+                  title="Large text"
+                >
+                  A+
+                </button>
+                <button
+                  onClick={() => setTextSize('xlarge')}
+                  className={`px-2 py-1 rounded-lg transition ${
+                    textSize === 'xlarge'
+                      ? 'bg-white shadow-xs text-[#89BE88] font-black'
+                      : 'text-[#9AA5B5] hover:text-[#37384F]'
+                  }`}
+                  title="Extra large text"
+                >
+                  A++
+                </button>
+              </div>
+
+              {/* Mode Indicator Badge */}
+              <button
+                onClick={() => setMode(mode === 'patient' ? 'caregiver' : 'patient')}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#EAEAEC] hover:border-[#89BE88]/50 text-xs font-bold text-[#37384F] transition shadow-xs"
+                title="Switch mode"
+              >
+                {mode === 'caregiver' ? (
+                  <>
+                    <Shield className="w-3.5 h-3.5 text-[#89BE88]" />
+                    <span>Caregiver</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="w-2 h-2 rounded-full bg-[#89BE88]" />
+                    <span>Patient View</span>
+                  </>
+                )}
+              </button>
+
+              {/* Toggle Contextual Right Panel */}
+              <button
+                onClick={() => setIsRightPanelOpen(!isRightPanelOpen)}
+                className={`hidden xl:flex items-center justify-center p-2 rounded-xl border transition ${
+                  isRightPanelOpen
+                    ? 'bg-white border-[#EAEAEC] text-[#37384F]'
+                    : 'bg-white/60 border-[#EAEAEC] text-[#9AA5B5]'
+                }`}
+                title={isRightPanelOpen ? 'Hide right panel' : 'Show right panel'}
+                aria-label="Toggle contextual panel"
+              >
+                {isRightPanelOpen ? (
+                  <PanelRightClose className="w-4 h-4" />
+                ) : (
+                  <PanelRightOpen className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+          </header>
+
+          {/* Page Title & Date Row (Matching reference screenshot) */}
+          <div className="px-5 sm:px-8 py-2 flex items-center justify-between shrink-0">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#37384F] tracking-tight">
+              {getPageTitle()}
+            </h1>
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#9AA5B5]">
+              <CalendarIcon className="w-4 h-4 text-[#89BE88]" />
+              <span>{orientation?.date_display || 'Today'}</span>
+            </div>
+          </div>
+
+          {/* Main Content Area (Scrollable viewport) */}
+          <main className="flex-1 overflow-y-auto px-5 sm:px-8 py-4 custom-scrollbar">
+            {isLoading ? (
+              <div className="flex flex-col items-center justify-center py-24 space-y-4">
+                <div className="w-12 h-12 rounded-full border-4 border-[#89BE88] border-t-transparent animate-spin" />
+                <p className="text-base font-bold text-[#37384F]">
+                  {orientation?.preferred_name
+                    ? `Opening ${orientation.preferred_name}'s Memento Vault...`
+                    : 'Opening Memento Vault...'}
+                </p>
+              </div>
+            ) : mode === 'caregiver' ? (
+              /* Caregiver / Family Portal Mode */
+              <CaregiverPortal
+                memories={memories}
+                people={people}
+                orientation={orientation}
+                onDataChanged={loadAllData}
+                onSwitchToPatientView={() => setMode('patient')}
+                onOpenProfileSettings={() => setIsProfileSettingsOpen(true)}
+              />
+            ) : (
+              /* Patient Mode View */
+              <>
+                {activeTab === 'today' && (
+                  <OrientationBoard
+                    orientation={orientation}
+                    setOrientation={setOrientation}
+                    people={people}
+                    memories={memories}
+                    onNavigateTab={setActiveTab}
+                    onOpenGrounding={() => setIsGroundingOpen(true)}
+                    voiceEnabled={voiceEnabled}
+                  />
+                )}
+
+                {activeTab === 'calendar' && (
+                  <RoutineCalendar
+                    patientName={orientation?.preferred_name || null}
+                    mode={mode}
+                    onAskMementoQuestion={() => setActiveTab('companion')}
+                  />
+                )}
+
+                {activeTab === 'memories' && (
+                  <MemoryTimeline
+                    memories={memories}
+                    selectedCategory={selectedCategory}
+                    setSelectedCategory={setSelectedCategory}
+                    selectedEra={selectedEra}
+                    setSelectedEra={setSelectedEra}
+                    searchQuery={searchQuery}
+                    setSearchQuery={setSearchQuery}
+                    onOpenAddModal={() => setIsAddModalOpen(true)}
+                    voiceEnabled={voiceEnabled}
+                  />
+                )}
+
+                {activeTab === 'people' && (
+                  <FamiliarPeople
+                    people={people}
+                    patientProfile={orientation}
+                    onFilterMemoriesByPerson={handleFilterMemoriesByPerson}
+                  />
+                )}
+
+                {activeTab === 'scanner' && (
+                  <FaceScanner
+                    onNavigateToPerson={(name) => handleFilterMemoriesByPerson(name)}
+                  />
+                )}
+
+                {activeTab === 'companion' && (
+                  <AskMemento
+                    patientName={orientation?.preferred_name || null}
+                    onNavigateTab={setActiveTab}
+                  />
+                )}
+
+                {(activeTab === 'quiz' || activeTab === 'games') && (
+                  <MemoryQuiz
+                    onNavigateTab={setActiveTab}
+                    onOpenAddModal={() => setIsAddModalOpen(true)}
+                    voiceEnabled={voiceEnabled}
+                    patientProfile={orientation}
+                  />
+                )}
+
+                {activeTab === 'journey' && (
+                  <JourneyMap orientation={orientation} voiceEnabled={voiceEnabled} />
+                )}
+              </>
+            )}
+          </main>
+        </div>
+
+        {/* Area 3: White right-hand panel for contextual information (#FFFFFF) */}
+        {isRightPanelOpen && (
+          <div className="hidden xl:block h-full shrink-0">
+            <ContextualRightPanel
+              orientation={orientation}
+              activeReminders={activeReminders}
+              onDismissReminder={handleDismissReminder}
+              onNavigateTab={setActiveTab}
+              onOpenGrounding={() => setIsGroundingOpen(true)}
+              voiceEnabled={voiceEnabled}
+            />
+          </div>
+        )}
 
       {/* Add Memory Modal */}
       <AddMemoryModal
@@ -356,52 +649,6 @@ function App() {
           await loadAllData();
         }}
       />
-
-      {/* Floating In-App Reminders Banner */}
-      {activeReminders.length > 0 && (
-        <aside
-          aria-label="Pending Schedule Reminders"
-          className="fixed bottom-6 right-6 z-50 max-w-sm w-full space-y-2 pointer-events-auto"
-        >
-          {activeReminders.map((rem) => (
-            <div
-              key={rem.id}
-              className="bg-white/95 backdrop-blur-md border-2 border-amber-400 p-4 rounded-3xl shadow-2xl flex items-start justify-between gap-3 animate-fade-in"
-            >
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                  <Bell className="w-5 h-5 text-amber-600 animate-pulse" />
-                </div>
-                <div>
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-rose-600 block">
-                    {rem.scheduled_time || 'Schedule Reminder'}
-                  </span>
-                  <h4 className="font-bold text-slate-900 text-sm">{rem.title}</h4>
-                  {rem.description && (
-                    <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">{rem.description}</p>
-                  )}
-                  <button
-                    onClick={() => {
-                      setActiveTab('calendar');
-                      handleDismissReminder(rem.id);
-                    }}
-                    className="text-xs font-bold text-amber-700 hover:underline mt-1.5 inline-block"
-                  >
-                    View on Calendar →
-                  </button>
-                </div>
-              </div>
-              <button
-                onClick={() => handleDismissReminder(rem.id)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0"
-                title="Dismiss reminder"
-              >
-                <CloseIcon className="w-4 h-4" />
-              </button>
-            </div>
-          ))}
-        </aside>
-      )}
     </div>
   );
 }

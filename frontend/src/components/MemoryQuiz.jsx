@@ -273,58 +273,55 @@ export default function MemoryQuiz({
     const patientName = availability?.patient_name || patientProfile?.preferred_name || 'Friend';
 
     return (
-      <div className="max-w-4xl mx-auto space-y-8 animate-fade-in pb-12">
+      <div className="max-w-4xl mx-auto space-y-6 animate-fade-in pb-12 select-none">
         {/* Welcome & Intro Header */}
-        <div className="bg-gradient-to-br from-amber-500/10 via-rose-500/5 to-amber-500/5 rounded-3xl p-6 sm:p-8 border border-amber-200/80 shadow-sm relative overflow-hidden">
-          <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="space-y-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100/90 text-amber-900 text-xs font-extrabold uppercase tracking-wider">
-                <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                <span>Cognitive Comfort & Reminiscence</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-serif-warm">
-                Memory Quiz for {patientName}
-              </h2>
-              <p className="text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
-                A warm, gentle way to revisit beloved family members, cherished milestones, and
-                familiar places from your personal records.
-              </p>
+        <div className="bg-white rounded-2xl p-6 border border-[#EAEAEC] shadow-[0_2px_12px_rgba(55,56,79,0.02)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#89BE88]/15 text-[#4A7B49] text-xs font-bold">
+              <Sparkles className="w-3.5 h-3.5 text-[#89BE88]" />
+              <span>Cognitive Recall & Exercise</span>
             </div>
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[#37384F] tracking-tight">
+              Memory Quiz for {patientName}
+            </h2>
+            <p className="text-xs sm:text-sm text-[#9AA5B5] max-w-xl leading-relaxed">
+              A warm, gentle way to revisit beloved family members, cherished milestones, and familiar places.
+            </p>
+          </div>
 
-            <div className="hidden sm:flex shrink-0 w-20 h-20 rounded-3xl bg-amber-500 text-white items-center justify-center shadow-lg shadow-amber-500/20">
-              <Sparkles className="w-10 h-10" />
-            </div>
+          <div className="hidden sm:flex shrink-0 w-12 h-12 rounded-2xl bg-[#89BE88] text-white items-center justify-center shadow-xs">
+            <Sparkles className="w-6 h-6" />
           </div>
         </div>
 
         {/* Error banner */}
         {errorMessage && (
-          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-semibold flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}
 
         {/* Empty State when no verified data exists */}
         {!isLoadingAvailability && !hasRecords && (
-          <div className="bg-white rounded-3xl p-8 sm:p-12 border border-amber-200/80 shadow-sm text-center space-y-5">
-            <div className="w-16 h-16 rounded-3xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
-              <Heart className="w-8 h-8 text-amber-600 fill-amber-200" />
+          <div className="bg-white rounded-2xl p-8 sm:p-10 border border-[#EAEAEC] shadow-xs text-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-[#89BE88]/15 text-[#89BE88] flex items-center justify-center mx-auto">
+              <Heart className="w-6 h-6 text-[#89BE88] fill-[#89BE88]/30" />
             </div>
-            <div className="max-w-md mx-auto space-y-2">
-              <h3 className="text-xl font-extrabold text-slate-900 font-serif-warm">
+            <div className="max-w-md mx-auto space-y-1">
+              <h3 className="text-lg font-extrabold text-[#37384F]">
                 No Saved Memories or People Yet
               </h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
+              <p className="text-xs text-[#9AA5B5] leading-relaxed">
                 {availability?.empty_reason ||
                   "The Memory Quiz uses real, verified memories and loved ones from your records. Ask your caregiver or family to add a few stories or familiar faces to get started!"}
               </p>
             </div>
-            <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
               {onOpenAddModal && (
                 <button
                   onClick={onOpenAddModal}
-                  className="px-5 py-2.5 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm shadow-md transition"
+                  className="px-4 py-2 rounded-xl bg-[#89BE88] hover:bg-[#7FAF7E] text-white font-bold text-xs shadow-xs transition"
                 >
                   Add a Memory
                 </button>
@@ -332,7 +329,7 @@ export default function MemoryQuiz({
               {onNavigateTab && (
                 <button
                   onClick={() => onNavigateTab('people')}
-                  className="px-5 py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-sm transition"
+                  className="px-4 py-2 rounded-xl bg-[#F7F7F5] hover:bg-white border border-[#EAEAEC] text-[#37384F] font-bold text-xs transition"
                 >
                   Visit Who's Who
                 </button>

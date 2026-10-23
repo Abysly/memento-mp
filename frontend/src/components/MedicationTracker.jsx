@@ -4,11 +4,10 @@ import {
   CheckCircle2,
   Circle,
   Clock,
-  AlertCircle,
   Sun,
   Moon,
   CloudSun,
-  Volume2
+  Volume2,
 } from 'lucide-react';
 import { getTodayMedications, takeMedication, undoMedication } from '../services/api';
 import { speakText } from '../utils/speech';
@@ -21,7 +20,7 @@ export default function MedicationTracker({ voiceEnabled }) {
     try {
       setIsLoading(true);
       const data = await getTodayMedications();
-      const rawList = Array.isArray(data) ? data : (data?.medications || []);
+      const rawList = Array.isArray(data) ? data : data?.medications || [];
       const items = rawList.map((m) => ({
         ...m,
         taken_today: m.is_taken !== undefined ? m.is_taken : Boolean(m.taken_today),
@@ -37,7 +36,6 @@ export default function MedicationTracker({ voiceEnabled }) {
 
   useEffect(() => {
     fetchMedications();
-    // Poll every 5 minutes to keep it up to date
     const interval = setInterval(fetchMedications, 5 * 60 * 1000);
     return () => clearInterval(interval);
   }, []);
@@ -46,16 +44,13 @@ export default function MedicationTracker({ voiceEnabled }) {
     try {
       const isCurrentlyTaken = medItem.is_taken || medItem.taken_today;
       if (isCurrentlyTaken) {
-        // If it was already taken, we undo it
         await undoMedication(medItem.id);
       } else {
-        // Mark as taken
         await takeMedication(medItem.id);
         if (voiceEnabled) {
           speakText(`Great job, you've taken your ${medItem.name}.`);
         }
       }
-      // Optimistically update the UI, then refetch
       setMedications((prev) =>
         prev.map((m) =>
           m.id === medItem.id
@@ -71,31 +66,26 @@ export default function MedicationTracker({ voiceEnabled }) {
 
   const handleReadMedication = (medItem, e) => {
     e.stopPropagation();
-    speakText(`This is ${medItem.name}, ${medItem.dosage}. You should take it at ${medItem.time_of_day}.`);
+    speakText(
+      `This is ${medItem.name}, ${medItem.dosage}. You should take it at ${medItem.time_of_day}.`
+    );
   };
 
-  const getTimeIcon = (timeOfDay) => {
+  const getTimeIcon = (timeOfDay = '') => {
     const t = timeOfDay.toLowerCase();
-    if (t.includes('morning')) return <Sun className="w-6 h-6 text-amber-500" />;
-    if (t.includes('afternoon') || t.includes('noon')) return <CloudSun className="w-6 h-6 text-amber-500" />;
-    if (t.includes('evening') || t.includes('night') || t.includes('bed')) return <Moon className="w-6 h-6 text-indigo-400" />;
-    return <Clock className="w-6 h-6 text-slate-400" />;
-  };
-
-  const getUrgencyClasses = (medItem) => {
-    if (medItem.taken_today) return 'bg-slate-50 border-slate-200 text-slate-400 opacity-75';
-    
-    // In a real app, we would compare medItem.time_of_day string with current time to determine urgency.
-    // For this prototype, we'll just style all un-taken ones prominently.
-    return 'bg-white border-rose-200 shadow-sm hover:shadow-md hover:border-rose-300 transform hover:-translate-y-1';
+    if (t.includes('morning')) return <Sun className="w-4 h-4 text-[#89BE88]" />;
+    if (t.includes('afternoon') || t.includes('noon'))
+      return <CloudSun className="w-4 h-4 text-[#89BE88]" />;
+    if (t.includes('evening') || t.includes('night') || t.includes('bed'))
+      return <Moon className="w-4 h-4 text-[#37384F]" />;
+    return <Clock className="w-4 h-4 text-[#9AA5B5]" />;
   };
 
   if (isLoading && medications.length === 0) {
     return (
-      <div className="animate-pulse bg-white rounded-3xl p-6 border border-slate-200 space-y-4">
-        <div className="h-6 bg-slate-200 rounded w-1/3"></div>
-        <div className="h-24 bg-slate-100 rounded-2xl"></div>
-        <div className="h-24 bg-slate-100 rounded-2xl"></div>
+      <div className="animate-pulse bg-white rounded-2xl p-6 border border-[#EAEAEC] space-y-3">
+        <div className="h-5 bg-[#F7F7F5] rounded w-1/4"></div>
+        <div className="h-16 bg-[#F7F7F5] rounded-xl"></div>
       </div>
     );
   }
@@ -105,94 +95,92 @@ export default function MedicationTracker({ voiceEnabled }) {
   const allCompleted = totalCount > 0 && takenCount === totalCount;
 
   return (
-    <div className="bg-white rounded-3xl p-6 sm:p-8 border border-rose-100 shadow-sm relative overflow-hidden transition-all duration-500">
-      {/* Decorative background element */}
-      <div className="absolute -top-10 -right-10 w-40 h-40 bg-gradient-to-br from-rose-50 to-amber-50 rounded-full opacity-50 pointer-events-none" />
-
-      <div className="flex items-center justify-between mb-6 relative z-10">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <div className="w-8 h-8 rounded-full bg-rose-100 flex items-center justify-center">
-              <Pill className="w-4 h-4 text-rose-600" />
-            </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Medications</h2>
+    <div className="bg-white rounded-2xl p-6 border border-[#EAEAEC] shadow-[0_2px_12px_rgba(55,56,79,0.02)]">
+      <div className="flex items-center justify-between mb-5">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-[#89BE88]/15 text-[#4A7B49] flex items-center justify-center">
+            <Pill className="w-4 h-4 text-[#89BE88]" />
           </div>
-          <p className="text-sm text-slate-500 font-medium">Your daily health routine</p>
+          <div>
+            <h3 className="text-lg font-bold text-[#37384F] tracking-tight">Daily Medications</h3>
+            <p className="text-xs text-[#9AA5B5]">Prescribed schedule & care plan</p>
+          </div>
         </div>
         <div className="text-right">
-          <span className="text-2xl font-black text-rose-500">{takenCount}</span>
-          <span className="text-sm font-bold text-slate-400 mx-1">/</span>
-          <span className="text-lg font-bold text-slate-600">{totalCount}</span>
+          <span className="text-lg font-black text-[#89BE88]">{takenCount}</span>
+          <span className="text-xs font-bold text-[#9AA5B5] mx-1">/</span>
+          <span className="text-sm font-bold text-[#37384F]">{totalCount} taken</span>
         </div>
       </div>
 
       {totalCount === 0 ? (
-        <div className="bg-slate-50/80 rounded-2xl p-8 border border-slate-200/80 text-center animate-fade-in relative z-10 space-y-2">
-          <div className="w-12 h-12 bg-rose-50 text-rose-400 rounded-full flex items-center justify-center mx-auto mb-3">
-            <Pill className="w-6 h-6" />
-          </div>
-          <h3 className="text-base font-bold text-slate-700">No medications have been added yet.</h3>
-          <p className="text-slate-500 text-xs">Medications added by your caregiver or clinician will appear here.</p>
+        <div className="bg-[#F7F7F5] rounded-xl p-6 border border-[#EAEAEC] text-center space-y-1">
+          <Pill className="w-6 h-6 text-[#9AA5B5] mx-auto mb-2 opacity-50" />
+          <h4 className="text-xs font-bold text-[#37384F]">No medications scheduled for today.</h4>
+          <p className="text-[11px] text-[#9AA5B5]">
+            Medications added in the Caregiver Portal will appear here.
+          </p>
         </div>
       ) : allCompleted ? (
-        <div className="bg-emerald-50 rounded-2xl p-6 border border-emerald-100 text-center animate-fade-in relative z-10">
-          <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
-            <CheckCircle2 className="w-8 h-8 text-emerald-500" />
+        <div className="bg-[#89BE88]/10 rounded-xl p-5 border border-[#89BE88]/30 text-center flex items-center justify-center gap-3">
+          <CheckCircle2 className="w-6 h-6 text-[#89BE88]" />
+          <div>
+            <h4 className="text-sm font-bold text-[#37384F]">All medications taken for today!</h4>
+            <p className="text-xs text-[#9AA5B5]">Great job staying on track with your routine.</p>
           </div>
-          <h3 className="text-lg font-bold text-emerald-900 mb-2">All Done for Today!</h3>
-          <p className="text-emerald-700 text-sm font-medium">Great job taking care of your health.</p>
         </div>
       ) : (
-        <div className="space-y-4 relative z-10">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {medications.map((med) => (
             <button
               key={med.id}
               onClick={() => handleToggle(med)}
-              className={`w-full text-left p-5 rounded-2xl border transition-all duration-300 flex items-center gap-4 ${getUrgencyClasses(
-                med
-              )}`}
+              className={`w-full text-left p-4 rounded-xl border transition-all flex items-start gap-3.5 ${
+                med.taken_today
+                  ? 'bg-[#F7F7F5] border-[#EAEAEC] text-[#9AA5B5]'
+                  : 'bg-white border-[#EAEAEC] hover:border-[#89BE88]/50 shadow-xs'
+              }`}
             >
-              <div className="shrink-0 mt-1 self-start">
+              <div className="shrink-0 mt-0.5">
                 {med.taken_today ? (
-                  <CheckCircle2 className="w-8 h-8 text-emerald-500 transition-transform scale-100" />
+                  <CheckCircle2 className="w-5 h-5 text-[#89BE88]" />
                 ) : (
-                  <Circle className="w-8 h-8 text-slate-300 hover:text-rose-400 transition-colors" />
+                  <Circle className="w-5 h-5 text-[#CBD5E1] hover:text-[#89BE88]" />
                 )}
               </div>
-              
+
               <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-2 mb-1">
+                <div className="flex items-center justify-between gap-2">
                   <h4
-                    className={`font-bold text-lg truncate ${
-                      med.taken_today ? 'text-slate-400 line-through decoration-slate-300' : 'text-slate-900'
+                    className={`font-bold text-sm truncate ${
+                      med.taken_today ? 'text-[#9AA5B5] line-through' : 'text-[#37384F]'
                     }`}
                   >
                     {med.name}
                   </h4>
-                  <div className="flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-full bg-slate-100">
+                  <div className="flex items-center gap-1 shrink-0 px-2 py-0.5 rounded-md bg-[#F7F7F5] border border-[#EAEAEC]">
                     {getTimeIcon(med.time_of_day)}
-                    <span className="text-xs font-bold text-slate-600 uppercase tracking-wide">
+                    <span className="text-[10px] font-bold text-[#37384F] uppercase">
                       {med.time_of_day}
                     </span>
                   </div>
                 </div>
-                
-                <p className={`text-sm font-medium mb-1 ${med.taken_today ? 'text-slate-400' : 'text-rose-600'}`}>
+
+                <p className={`text-xs font-semibold mt-0.5 ${med.taken_today ? 'text-[#9AA5B5]' : 'text-[#89BE88]'}`}>
                   {med.dosage}
                 </p>
-                
-                <div className="flex items-center justify-between mt-2">
-                   <p className={`text-xs ${med.taken_today ? 'text-slate-300' : 'text-slate-500'}`}>
-                    {med.instructions || 'Take as directed'}
-                  </p>
-                  
+
+                <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-[#EAEAEC]/60 text-[11px]">
+                  <span className="text-[#9AA5B5] truncate">
+                    {med.instructions || 'Take with water'}
+                  </span>
                   {!med.taken_today && (
-                     <div 
+                    <div
                       onClick={(e) => handleReadMedication(med, e)}
-                      className="p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-amber-600 transition-colors cursor-pointer shrink-0"
+                      className="text-[#9AA5B5] hover:text-[#89BE88] p-1 transition"
                       title="Read aloud"
                     >
-                      <Volume2 className="w-4 h-4" />
+                      <Volume2 className="w-3.5 h-3.5" />
                     </div>
                   )}
                 </div>

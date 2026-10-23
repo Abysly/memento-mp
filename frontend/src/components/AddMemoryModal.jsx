@@ -471,13 +471,13 @@ export default function AddMemoryModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-headline"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-xs animate-fade-in select-none"
     >
-      <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 sm:p-8 shadow-2xl border border-amber-100 relative text-slate-800 scrollbar-thin">
+      <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 sm:p-8 shadow-2xl border border-[#EAEAEC] relative text-[#37384F] custom-scrollbar">
         {/* Close Button */}
         <button
           onClick={handleClose}
-          className="absolute top-5 right-5 p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition"
+          className="absolute top-5 right-5 p-2 rounded-full bg-[#F7F7F5] hover:bg-[#EDEDED] text-[#37384F] transition"
           aria-label="Close add memory modal"
         >
           <X className="w-5 h-5" />
@@ -485,17 +485,17 @@ export default function AddMemoryModal({
 
         {/* Modal Header */}
         <div className="space-y-1.5 mb-6">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-bold">
-            <Sparkles className="w-3.5 h-3.5" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#89BE88]/15 text-[#4A7B49] text-xs font-bold">
+            <Sparkles className="w-3.5 h-3.5 text-[#89BE88]" />
             <span>Preserve a Cherished Memory</span>
           </div>
           <h2
             id="modal-headline"
-            className="text-2xl sm:text-3xl font-extrabold font-serif-warm text-slate-900 tracking-tight"
+            className="text-xl sm:text-2xl font-extrabold text-[#37384F] tracking-tight"
           >
             Add to {patientName ? `${patientName}'s Memory Vault` : 'Memory Vault'}
           </h2>
-          <p className="text-sm text-slate-500 font-medium">
+          <p className="text-xs sm:text-sm text-[#9AA5B5]">
             Save comforting photos, loved ones' authentic voices, and stories to revisit whenever reassurance is needed.
           </p>
         </div>

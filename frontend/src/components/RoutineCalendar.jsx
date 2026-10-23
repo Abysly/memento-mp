@@ -519,89 +519,89 @@ export default function RoutineCalendar({
       )}
 
       {/* Header & Controls Bar */}
-      <div className="bg-white rounded-3xl p-6 sm:p-7 border border-amber-100 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#EAEAEC] shadow-[0_2px_12px_rgba(55,56,79,0.02)] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div>
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 shadow-xs mb-2">
-            <CalendarDays className="w-3.5 h-3.5 text-amber-600" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#89BE88]/15 text-[#4A7B49] text-xs font-bold mb-1.5">
+            <CalendarDays className="w-3.5 h-3.5 text-[#89BE88]" />
             <span>Schedule & Routine Center</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-serif-warm tracking-tight">
+          <h2 className="text-xl sm:text-2xl font-extrabold text-[#37384F] tracking-tight">
             {patientName}'s Routines & Calendar
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Gentle daily routines, family visits, appointments, and reassuring reminders.
+          </h2>
+          <p className="text-xs text-[#9AA5B5] mt-0.5">
+            Daily routines, visits, appointments, and reassuring schedule reminders.
           </p>
         </div>
 
         {/* View Switcher Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl self-start lg:self-center">
+        <div className="flex flex-wrap items-center gap-1 bg-[#F7F7F5] p-1 rounded-2xl border border-[#EAEAEC] self-start lg:self-center">
           <button
             onClick={() => setActiveView('month')}
-            className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
               activeView === 'month'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#89BE88] text-white shadow-xs'
+                : 'text-[#37384F] hover:bg-white'
             }`}
           >
-            <CalendarIcon className="w-4 h-4 text-amber-600" />
+            <CalendarIcon className="w-3.5 h-3.5" />
             <span>Month</span>
           </button>
           <button
             onClick={() => setActiveView('week')}
-            className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
               activeView === 'week'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#89BE88] text-white shadow-xs'
+                : 'text-[#37384F] hover:bg-white'
             }`}
           >
-            <Layers className="w-4 h-4 text-teal-600" />
+            <Layers className="w-3.5 h-3.5" />
             <span>Week</span>
           </button>
           <button
             onClick={() => setActiveView('day')}
-            className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
               activeView === 'day'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#89BE88] text-white shadow-xs'
+                : 'text-[#37384F] hover:bg-white'
             }`}
           >
-            <Clock className="w-4 h-4 text-rose-600" />
+            <Clock className="w-3.5 h-3.5" />
             <span>Day Agenda</span>
           </button>
           <button
             onClick={() => setActiveView('agenda')}
-            className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
               activeView === 'agenda'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#89BE88] text-white shadow-xs'
+                : 'text-[#37384F] hover:bg-white'
             }`}
           >
-            <List className="w-4 h-4 text-indigo-600" />
+            <List className="w-3.5 h-3.5" />
             <span>Upcoming</span>
           </button>
           <button
             onClick={() => setActiveView('routines')}
-            className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
               activeView === 'routines'
-                ? 'bg-amber-600 text-white shadow-sm'
-                : 'text-amber-800 hover:bg-amber-50'
+                ? 'bg-[#37384F] text-white shadow-xs'
+                : 'text-[#37384F] hover:bg-white'
             }`}
           >
-            <Repeat className="w-4 h-4" />
+            <Repeat className="w-3.5 h-3.5" />
             <span>Daily Routines ({routines.length})</span>
           </button>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => {
               setEditingItem(null);
               setIsEventModalOpen(true);
             }}
-            className="px-4 py-2.5 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm shadow-md transition flex items-center gap-2"
+            className="px-3.5 py-2 rounded-xl bg-[#89BE88] hover:bg-[#7FAF7E] text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5" />
             <span>Add Event</span>
           </button>
 
@@ -610,18 +610,18 @@ export default function RoutineCalendar({
               setEditingItem(null);
               setIsRoutineModalOpen(true);
             }}
-            className="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-md transition flex items-center gap-2"
+            className="px-3.5 py-2 rounded-xl bg-[#37384F] hover:bg-[#28293B] text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5"
           >
-            <Repeat className="w-4 h-4" />
+            <Repeat className="w-3.5 h-3.5" />
             <span>Add Routine</span>
           </button>
 
           <button
             onClick={() => setIsNoteModalOpen(true)}
-            className="px-3.5 py-2.5 rounded-2xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-sm shadow-xs transition flex items-center gap-2"
+            className="px-3 py-2 rounded-xl bg-[#F7F7F5] border border-[#EAEAEC] text-[#37384F] hover:bg-white font-bold text-xs shadow-xs transition flex items-center gap-1.5"
             title="Add a date note"
           >
-            <FileText className="w-4 h-4 text-slate-500" />
+            <FileText className="w-3.5 h-3.5 text-[#9AA5B5]" />
             <span className="hidden sm:inline">Add Note</span>
           </button>
         </div>
@@ -629,15 +629,15 @@ export default function RoutineCalendar({
 
       {/* Date Navigation & Title Bar (For Month, Week, Day views) */}
       {activeView !== 'routines' && (
-        <div className="bg-white rounded-2xl p-4 sm:px-6 border border-slate-100 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-white rounded-2xl p-4 sm:px-6 border border-[#EAEAEC] shadow-[0_2px_12px_rgba(55,56,79,0.02)] flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
               onClick={handleToday}
-              className="px-4 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-bold text-xs sm:text-sm hover:bg-amber-100 transition"
+              className="px-3.5 py-1.5 rounded-xl bg-[#F7F7F5] border border-[#EAEAEC] text-[#37384F] font-bold text-xs hover:bg-white transition"
             >
               Today
             </button>
-            <div className="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
+            <div className="flex items-center border border-[#EAEAEC] rounded-xl overflow-hidden bg-white shadow-xs">
               <button
                 onClick={handlePrev}
                 className="p-2 hover:bg-slate-50 text-slate-600 transition"

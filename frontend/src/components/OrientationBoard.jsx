@@ -3,7 +3,6 @@ import {
   Sun,
   Moon,
   CloudSun,
-  MapPin,
   Calendar,
   Clock,
   CheckCircle2,
@@ -12,16 +11,22 @@ import {
   Sparkles,
   Phone,
   ArrowRight,
-  Smile,
   Heart,
+  Users,
+  BookOpen,
+  MapPin,
+  ChevronRight,
+  MoreVertical,
 } from 'lucide-react';
-import { toggleRoutine } from '../services/api';
-import { speakText } from '../utils/speech';
+import { toggleRoutine, formatImageUrl } from '../services/api';
+import { speakText, stopSpeech } from '../utils/speech';
 import MedicationTracker from './MedicationTracker';
 
 export default function OrientationBoard({
   orientation,
   setOrientation,
+  people = [],
+  memories = [],
   onNavigateTab,
   onOpenGrounding,
   voiceEnabled,
@@ -48,276 +53,378 @@ export default function OrientationBoard({
   const handleReadNote = () => {
     if (!orientation?.caregiver_note) return;
     speakText(
-      `Here is your morning note: ${orientation.caregiver_note}`,
+      `Here is your loving note from ${orientation.emergency_contact_name || 'your family'}: ${orientation.caregiver_note}`,
       () => setIsReadingNote(true),
       () => setIsReadingNote(false)
     );
   };
 
-  const getTimeIcon = (timeOfDay) => {
-    if (timeOfDay === 'Morning') return <Sun className="w-8 h-8 text-amber-500 animate-spin-slow" />;
-    if (timeOfDay === 'Afternoon') return <CloudSun className="w-8 h-8 text-amber-500" />;
-    return <Moon className="w-8 h-8 text-indigo-400" />;
-  };
+  const routines = orientation?.routines || [];
+  const completedRoutines = routines.filter((r) => r.completed).length;
+  const totalRoutines = routines.length;
+  const routinePercent = totalRoutines > 0 ? Math.round((completedRoutines / totalRoutines) * 100) : 100;
+
+  // Familiar loved ones preview
+  const lovedOnesList = people.slice(0, 3);
+
+  // Time of day emblem
+  const timeOfDay = orientation?.time_of_day || 'Morning';
 
   return (
-    <div className="space-y-8 animate-fade-in">
-      {/* Top Welcome & Orientation Card */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-teal-500/10 rounded-3xl border border-amber-200/80 p-6 sm:p-8 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          {/* Greeting & Date */}
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/80 border border-amber-200 text-xs font-bold text-amber-900 shadow-xs">
-              <Calendar className="w-3.5 h-3.5 text-amber-600" />
-              <span>{orientation?.date_display || 'Today'}</span>
+    <div className="space-y-6 animate-fade-in select-none">
+      {/* Top Welcome Banner Card */}
+      <div className="bg-white rounded-2xl border border-[#EAEAEC] p-6 shadow-[0_2px_12px_rgba(55,56,79,0.02)] flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#89BE88]/15 text-[#4A7B49] text-xs font-bold">
+            <Calendar className="w-3.5 h-3.5 text-[#6AA869]" />
+            <span>{orientation?.date_display || 'Today'}</span>
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#37384F] tracking-tight">
+            Good {timeOfDay}{orientation?.preferred_name ? `, ${orientation.preferred_name}` : ''}
+          </h2>
+          <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-[#9AA5B5] pt-0.5">
+            <span className="flex items-center gap-1.5 font-medium text-[#37384F]">
+              <Clock className="w-3.5 h-3.5 text-[#89BE88]" />
+              {orientation?.time_display || 'Current Time'}
+            </span>
+            {orientation?.home_address && (
+              <>
+                <span>•</span>
+                <span className="flex items-center gap-1.5 font-medium text-[#37384F]">
+                  <MapPin className="w-3.5 h-3.5 text-[#89BE88]" />
+                  {orientation.home_address}
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Caregiver Emergency Quick Link */}
+        {orientation?.emergency_contact_phone && (
+          <div className="flex items-center gap-3 bg-[#F7F7F5] border border-[#EAEAEC] rounded-2xl p-3 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#89BE88] text-white flex items-center justify-center">
+              <Phone className="w-4 h-4" />
             </div>
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#9AA5B5] block">
+                Caregiver Contact
+              </span>
+              <a
+                href={`tel:${orientation.emergency_contact_phone}`}
+                className="text-xs font-bold text-[#37384F] hover:text-[#89BE88] transition"
+              >
+                {orientation.emergency_contact_name || 'Caregiver'}: {orientation.emergency_contact_phone}
+              </a>
+            </div>
+          </div>
+        )}
+      </div>
 
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 font-serif-warm tracking-tight">
-              Good {orientation?.time_of_day || 'Day'}{orientation?.preferred_name ? `, ${orientation.preferred_name}` : ''}
-            </h1>
+      {/* Top 3 Metric Cards (Exact visual language from reference screenshot) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        {/* Metric Card 1: Circular Progress Ring Gauge */}
+        <div className="bg-white rounded-2xl border border-[#EAEAEC] p-5 shadow-[0_2px_12px_rgba(55,56,79,0.02)] flex flex-col items-center justify-between min-h-[210px]">
+          <div className="w-full flex items-center justify-between text-xs font-bold text-[#37384F]">
+            <span>Routine Progress</span>
+            <span className="text-[#89BE88]">{routinePercent}%</span>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-4 text-sm sm:text-base text-slate-600 pt-1">
-              {(orientation?.gender || orientation?.age) && (
-                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-bold shadow-xs">
-                  <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
-                  <span>
-                    {orientation.gender}
-                    {orientation.gender && orientation.age ? ' • ' : ''}
-                    {orientation.age ? `${orientation.age} years old` : ''}
-                  </span>
-                </div>
-              )}
-              <div className="flex items-center gap-1.5 font-medium text-slate-700">
-                <Clock className="w-4 h-4 text-rose-500" />
-                <span>{orientation?.time_display || 'Today'}</span>
-              </div>
-              {orientation?.home_address && (
-                <>
-                  <span>•</span>
-                  <div className="flex items-center gap-1.5 font-medium text-slate-700">
-                    <MapPin className="w-4 h-4 text-emerald-600" />
-                    <span>{orientation.home_address}</span>
-                  </div>
-                </>
-              )}
+          {/* Donut Chart Ring */}
+          <div className="relative w-28 h-28 flex items-center justify-center my-2">
+            <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
+              <circle
+                cx="50"
+                cy="50"
+                r="40"
+                fill="transparent"
+                stroke="#EAEAEC"
+                strokeWidth="7"
+              />
+              <circle
+                cx="50"
+                cy="50"
+                r="40"
+                fill="transparent"
+                stroke="#89BE88"
+                strokeWidth="7"
+                strokeDasharray="251.2"
+                strokeDashoffset={251.2 - (251.2 * routinePercent) / 100}
+                strokeLinecap="round"
+                className="transition-all duration-700 ease-out"
+              />
+            </svg>
+            <div className="absolute flex flex-col items-center">
+              <span className="text-xl font-black text-[#37384F] tracking-tight">
+                {totalRoutines > 0 ? `${completedRoutines}/${totalRoutines}` : 'All Done'}
+              </span>
+              <span className="text-[10px] text-[#9AA5B5] font-semibold">Activities</span>
             </div>
           </div>
 
-          {/* Time of Day Emblem */}
-          <div className="flex items-center gap-3 bg-white/90 p-4 rounded-2xl border border-amber-100 shadow-sm shrink-0 self-start md:self-auto">
-            {getTimeIcon(orientation?.time_of_day)}
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
-                Current Time of Day
-              </span>
-              <span className="text-xl font-bold text-slate-800">
-                {orientation?.time_of_day || 'Daytime'}
+          {/* Legend */}
+          <div className="flex items-center gap-4 text-xs">
+            <div className="flex items-center gap-1.5 text-[#37384F] font-medium">
+              <span className="w-2 h-2 rounded-full bg-[#89BE88]" />
+              <span>Done {routinePercent}%</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-[#9AA5B5] font-medium">
+              <span className="w-2 h-2 rounded-full bg-[#EAEAEC]" />
+              <span>Pending {100 - routinePercent}%</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Metric Card 2: Stat Cards (Loved Ones & Memories in Vault) */}
+        <div className="bg-white rounded-2xl border border-[#EAEAEC] p-5 shadow-[0_2px_12px_rgba(55,56,79,0.02)] flex flex-col justify-between min-h-[210px]">
+          {/* Stat Item 1: Loved Ones */}
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#9AA5B5]">Familiar Loved Ones</span>
+              <span className="px-2 py-0.5 rounded-full bg-[#89BE88]/15 text-[#4A7B49] text-[11px] font-bold">
+                Familiar Circle
               </span>
             </div>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="text-3xl font-black text-[#37384F] tracking-tight">
+                {people.length || 0}
+              </span>
+              <span className="text-xs text-[#9AA5B5] font-medium">people</span>
+            </div>
+          </div>
+
+          <div className="h-px bg-[#EAEAEC] my-2" />
+
+          {/* Stat Item 2: Preserved Memories */}
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#9AA5B5]">Preserved Memories</span>
+              <span className="px-2 py-0.5 rounded-full bg-[#89BE88]/15 text-[#4A7B49] text-[11px] font-bold">
+                Vault Safe
+              </span>
+            </div>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="text-3xl font-black text-[#37384F] tracking-tight">
+                {memories.length || 0}
+              </span>
+              <span className="text-xs text-[#9AA5B5] font-medium">stories & photos</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Metric Card 3: Daily Timeline / Analytics Curve */}
+        <div className="bg-white rounded-2xl border border-[#EAEAEC] p-5 shadow-[0_2px_12px_rgba(55,56,79,0.02)] flex flex-col justify-between min-h-[210px]">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-[#37384F]">Daily Schedule Flow</span>
+            <span className="text-[11px] text-[#89BE88] font-bold bg-[#89BE88]/15 px-2 py-0.5 rounded-md">
+              {timeOfDay}
+            </span>
+          </div>
+
+          {/* Gentle Smooth SVG Curve with Active Marker (Matching reference screenshot) */}
+          <div className="relative w-full h-24 my-2">
+            <svg className="w-full h-full overflow-visible" viewBox="0 0 200 80">
+              <path
+                d="M 10 60 Q 55 45, 95 65 T 150 25 T 190 40"
+                fill="none"
+                stroke="#89BE88"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+              <path
+                d="M 10 60 Q 55 45, 95 65 T 150 25 T 190 40 L 190 80 L 10 80 Z"
+                fill="url(#greenFade)"
+                opacity="0.25"
+              />
+              <defs>
+                <linearGradient id="greenFade" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#89BE88" />
+                  <stop offset="100%" stopColor="#89BE88" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              {/* Highlight active dot */}
+              <circle cx="150" cy="25" r="4.5" fill="#37384F" stroke="#ffffff" strokeWidth="2" />
+            </svg>
+
+            {/* Floating Tooltip Pill (matching screenshot's dark pill) */}
+            <div className="absolute top-1 left-[68%] -translate-x-1/2 bg-[#37384F] text-white text-[10px] font-bold px-2 py-0.5 rounded-md shadow-xs">
+              Active Now
+            </div>
+          </div>
+
+          {/* Horizontal Timeline labels */}
+          <div className="flex items-center justify-between text-[11px] text-[#9AA5B5] font-medium pt-1 border-t border-[#EAEAEC]">
+            <span>Morning</span>
+            <span>Afternoon</span>
+            <span className="font-bold text-[#37384F]">Evening</span>
+            <span>Night</span>
           </div>
         </div>
       </div>
 
-      {/* Main Grid: Caregiver Note & Today's Schedule */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left 2 Cols: Caregiver Loving Note & Reassurance */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Caregiver Note */}
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-rose-100 shadow-sm relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-rose-50 rounded-bl-full pointer-events-none opacity-60" />
-            <div className="flex items-center justify-between gap-4 mb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center font-bold">
-                  <Heart className="w-5 h-5 fill-rose-500" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-bold text-slate-900">
-                    {orientation?.emergency_contact_name ? `A Loving Note from ${orientation.emergency_contact_name}` : 'Caregiver Note'}
-                  </h2>
-                  <p className="text-xs text-slate-500">{orientation?.emergency_contact_relation || 'Caregiver & Family'}</p>
-                </div>
-              </div>
-
-              {orientation?.caregiver_note && (
-                <button
-                  onClick={handleReadNote}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold text-xs transition"
-                  title="Listen to note out loud"
-                >
-                  <Volume2 className="w-4 h-4 text-amber-700" />
-                  <span>{isReadingNote ? 'Reading...' : 'Listen'}</span>
-                </button>
-              )}
-            </div>
-
-            <blockquote className="text-lg sm:text-xl text-slate-700 font-medium font-serif-warm italic leading-relaxed bg-amber-50/50 p-5 rounded-2xl border-l-4 border-rose-400">
-              "{orientation?.caregiver_note || 'You are safe and supported. Take things one gentle step at a time.'}"
-            </blockquote>
-
-            {orientation?.emergency_contact_phone && (
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 text-sm">
-                <div className="flex items-center gap-2 text-slate-600">
-                  <Smile className="w-4 h-4 text-amber-600" />
-                  <span>Need anything? Help is a quick phone call away.</span>
-                </div>
-                <a
-                  href={`tel:${orientation.emergency_contact_phone}`}
-                  className="inline-flex items-center gap-1.5 font-bold text-rose-600 hover:text-rose-700"
-                >
-                  <Phone className="w-4 h-4" />
-                  <span>Call {orientation.emergency_contact_name || 'Caregiver'}: {orientation.emergency_contact_phone}</span>
-                </a>
-              </div>
-            )}
-          </div>
-
-          {/* Reassurance Quick Access Banner */}
-          <div className="bg-gradient-to-r from-teal-50 to-emerald-50 rounded-3xl p-6 border border-emerald-200/70 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="space-y-1 text-center sm:text-left">
-              <h3 className="text-lg font-bold text-emerald-950">
-                Remember: Everything is Taken Care Of
-              </h3>
-              <p className="text-sm text-emerald-800">
-                You don't need to stress about bills, chores, or appointments. We are here to guide you.
-              </p>
-            </div>
-            <button
-              onClick={onOpenGrounding}
-              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shrink-0 shadow-sm transition"
-            >
-              Take a Calm Breath
-            </button>
-          </div>
-
-          {/* Quick Pathways into App Features */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <button
-              onClick={() => onNavigateTab('memories')}
-              className="text-left p-5 rounded-2xl bg-white border border-slate-200/80 hover:border-rose-300 hover:shadow-md transition group"
-            >
-              <span className="text-2xl mb-2 block">📖</span>
-              <h4 className="font-bold text-slate-900 group-hover:text-rose-600 transition flex items-center justify-between">
-                <span>Past Memories</span>
-                <ArrowRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition" />
-              </h4>
-              <p className="text-xs text-slate-500 mt-1">
-                Explore happy moments, weddings, trips & stories.
-              </p>
-            </button>
-
-            <button
-              onClick={() => onNavigateTab('people')}
-              className="text-left p-5 rounded-2xl bg-white border border-slate-200/80 hover:border-amber-300 hover:shadow-md transition group"
-            >
-              <span className="text-2xl mb-2 block">👥</span>
-              <h4 className="font-bold text-slate-900 group-hover:text-amber-600 transition flex items-center justify-between">
-                <span>Who's Who</span>
-                <ArrowRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition" />
-              </h4>
-              <p className="text-xs text-slate-500 mt-1">
-                See photos and facts about family and friends.
-              </p>
-            </button>
-
-            <button
-              onClick={() => onNavigateTab('companion')}
-              className="text-left p-5 rounded-2xl bg-white border border-slate-200/80 hover:border-indigo-300 hover:shadow-md transition group"
-            >
-              <span className="text-2xl mb-2 block">💬</span>
-              <h4 className="font-bold text-slate-900 group-hover:text-indigo-600 transition flex items-center justify-between">
-                <span>Ask Memento</span>
-                <ArrowRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition" />
-              </h4>
-              <p className="text-xs text-slate-500 mt-1">
-                Ask any question about yourself or your day.
-              </p>
-            </button>
-          </div>
-        </div>
-
-        {/* Right 1 Col: Today's Gentle Schedule */}
-        <div className="bg-white rounded-3xl p-6 sm:p-7 border border-amber-100 shadow-sm flex flex-col">
-          <div className="flex items-center justify-between mb-5">
+      {/* Middle Grid: Events / Routines (Left) & Loved Ones / Caregiver Note (Right) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Left Panel: Today's Routines & Events (Matching "Events" in screenshot) */}
+        <div className="bg-white rounded-2xl border border-[#EAEAEC] p-6 shadow-[0_2px_12px_rgba(55,56,79,0.02)] flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="text-xl font-bold text-slate-900">Today's Routine</h2>
-              <p className="text-xs text-slate-500">Gentle flow for your day</p>
+              <h3 className="text-lg font-bold text-[#37384F]">Today's Routine</h3>
+              <p className="text-xs text-[#9AA5B5]">Gentle schedule of daily moments</p>
             </div>
-            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
-              {orientation?.routines?.filter((r) => r.completed).length || 0} /{' '}
-              {orientation?.routines?.length || 0} done
-            </span>
-          </div>
-
-          <div className="space-y-3.5 flex-1">
-            {orientation?.routines && orientation.routines.length > 0 ? (
-              orientation.routines.map((routine) => (
-                <button
-                  key={routine.id}
-                  onClick={() => handleToggle(routine.id)}
-                  className={`w-full text-left p-4 rounded-2xl border transition flex items-start gap-3.5 ${
-                    routine.completed
-                      ? 'bg-slate-50/80 border-slate-200 text-slate-400'
-                      : 'bg-amber-50/40 border-amber-100 text-slate-800 hover:bg-amber-50 hover:border-amber-200'
-                  }`}
-                >
-                  {routine.completed ? (
-                    <CheckCircle2 className="w-6 h-6 text-emerald-500 shrink-0 mt-0.5" />
-                  ) : (
-                    <Circle className="w-6 h-6 text-slate-300 shrink-0 mt-0.5 hover:text-amber-500" />
-                  )}
-                  <div>
-                    <span
-                      className={`text-xs font-bold tracking-wide uppercase block ${
-                        routine.completed ? 'text-slate-400' : 'text-rose-600'
-                      }`}
-                    >
-                      {routine.time_str}
-                    </span>
-                    <h4
-                      className={`font-semibold text-base leading-snug mt-0.5 ${
-                        routine.completed ? 'line-through text-slate-400' : 'text-slate-900'
-                      }`}
-                    >
-                      {routine.title}
-                    </h4>
-                    {routine.description && (
-                      <p
-                        className={`text-xs mt-1 ${
-                          routine.completed ? 'text-slate-300' : 'text-slate-500'
-                        }`}
-                      >
-                        {routine.description}
-                      </p>
-                    )}
-                  </div>
-                </button>
-              ))
-            ) : (
-              <div className="py-8 text-center text-slate-500 text-sm space-y-1 my-auto">
-                <Clock className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                <p className="font-semibold text-slate-700">No routines scheduled yet</p>
-                <p className="text-xs text-slate-400">Daily routine activities will appear here once added.</p>
-              </div>
-            )}
-          </div>
-
-          <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-            <p className="text-xs text-slate-400">
-              Tap any item to mark completed.
-            </p>
             <button
               onClick={() => onNavigateTab('calendar')}
-              className="text-xs font-bold text-amber-700 hover:text-amber-900 transition flex items-center gap-1"
+              className="text-xs font-bold text-[#89BE88] hover:underline"
             >
-              <span>Full Calendar →</span>
+              Full Calendar &rarr;
             </button>
+          </div>
+
+          {/* Routine Items List with Toggle Switch */}
+          <div className="space-y-3 flex-1">
+            {routines && routines.length > 0 ? (
+              routines.map((routine) => (
+                <div
+                  key={routine.id}
+                  className={`p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
+                    routine.completed
+                      ? 'bg-[#F7F7F5] border-[#EAEAEC] text-[#9AA5B5]'
+                      : 'bg-white border-[#EAEAEC] hover:border-[#89BE88]/40 shadow-xs'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <button
+                      onClick={() => handleToggle(routine.id)}
+                      className="shrink-0 p-1 rounded-full text-[#9AA5B5] hover:text-[#89BE88] transition"
+                      title={routine.completed ? 'Mark pending' : 'Mark completed'}
+                    >
+                      {routine.completed ? (
+                        <CheckCircle2 className="w-5 h-5 text-[#89BE88]" />
+                      ) : (
+                        <Circle className="w-5 h-5 text-[#CBD5E1]" />
+                      )}
+                    </button>
+                    <div className="min-w-0">
+                      <h4
+                        className={`text-sm font-bold truncate ${
+                          routine.completed ? 'line-through text-[#9AA5B5]' : 'text-[#37384F]'
+                        }`}
+                      >
+                        {routine.title}
+                      </h4>
+                      <span className="text-[11px] text-[#9AA5B5] block">
+                        {routine.time_str || 'Scheduled activity'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Clean Green Toggle Switch (Matching screenshot!) */}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleToggle(routine.id)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
+                        routine.completed ? 'bg-[#89BE88]' : 'bg-[#EAEAEC]'
+                      }`}
+                      role="switch"
+                      aria-checked={routine.completed}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5 ml-0.5 ${
+                          routine.completed ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="text-center py-8 text-[#9AA5B5] text-xs">
+                No routine activities scheduled yet for today.
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Third Row: Medication Tracker */}
-        <div className="lg:col-span-3">
-          <MedicationTracker voiceEnabled={voiceEnabled} />
+        {/* Right Panel: Loved Ones & Caregiver Note (Matching "Your patients today" in screenshot) */}
+        <div className="bg-white rounded-2xl border border-[#EAEAEC] p-6 shadow-[0_2px_12px_rgba(55,56,79,0.02)] flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="text-lg font-bold text-[#37384F]">Loved Ones & Caregiver</h3>
+              <p className="text-xs text-[#9AA5B5]">Family and familiar circle</p>
+            </div>
+            <button
+              onClick={() => onNavigateTab('people')}
+              className="text-xs font-bold text-[#89BE88] hover:underline"
+            >
+              All loved ones &rarr;
+            </button>
+          </div>
+
+          {/* Loving Caregiver Note */}
+          {orientation?.caregiver_note && (
+            <div className="mb-4 bg-[#F7F7F5] border border-[#EAEAEC] rounded-xl p-3.5">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-[11px] font-bold text-[#37384F] flex items-center gap-1.5">
+                  <Heart className="w-3.5 h-3.5 text-[#89BE88] fill-[#89BE88]" />
+                  A Note for You
+                </span>
+                <button
+                  onClick={handleReadNote}
+                  className="flex items-center gap-1 text-[11px] font-bold text-[#89BE88] hover:underline"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>{isReadingNote ? 'Reading...' : 'Listen'}</span>
+                </button>
+              </div>
+              <p className="text-xs text-[#37384F] italic leading-relaxed">
+                "{orientation.caregiver_note}"
+              </p>
+            </div>
+          )}
+
+          {/* Loved Ones List with Avatars and Timetable / Roles */}
+          <div className="space-y-2.5 flex-1">
+            {lovedOnesList && lovedOnesList.length > 0 ? (
+              lovedOnesList.map((person) => (
+                <div
+                  key={person.id}
+                  className="p-3 rounded-xl bg-white border border-[#EAEAEC] hover:border-[#89BE88]/40 transition-all flex items-center justify-between gap-3 shadow-xs"
+                >
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={formatImageUrl(person.photo_url)}
+                      alt={person.name}
+                      className="w-10 h-10 rounded-full object-cover border border-[#EAEAEC]"
+                    />
+                    <div>
+                      <h4 className="text-sm font-bold text-[#37384F]">{person.name}</h4>
+                      <span className="text-[11px] text-[#9AA5B5] font-medium block">
+                        {person.relationship || 'Loved One'}
+                        {person.phone ? ` • ${person.phone}` : ''}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => onNavigateTab('people')}
+                    className="p-1.5 rounded-lg text-[#9AA5B5] hover:text-[#37384F] hover:bg-[#F7F7F5] transition"
+                    title="View loved one"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              ))
+            ) : (
+              <div className="text-center py-6 text-[#9AA5B5] text-xs">
+                No familiar loved ones added yet.
+              </div>
+            )}
+          </div>
         </div>
+      </div>
+
+      {/* Bottom Section: Medication Tracker */}
+      <div className="mt-6">
+        <MedicationTracker voiceEnabled={voiceEnabled} />
       </div>
     </div>
   );

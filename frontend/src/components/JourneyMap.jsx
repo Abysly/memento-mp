@@ -508,18 +508,18 @@ export default function JourneyMap({ orientation, voiceEnabled = true }) {
   }, [isGuidingHome, returnRoute, walkedTrail, homeCenter, activeCurrentCoords]);
 
   return (
-    <div className="space-y-6 animate-fade-in max-w-7xl mx-auto">
+    <div className="space-y-6 animate-fade-in max-w-7xl mx-auto select-none">
       {/* Header Banner */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="bg-white rounded-2xl p-6 border border-[#EAEAEC] shadow-[0_2px_12px_rgba(55,56,79,0.02)] flex flex-col md:flex-row md:items-center justify-between gap-5">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold mb-2 border border-emerald-200">
-            <Compass className="w-3.5 h-3.5 text-emerald-600" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#89BE88]/15 text-[#4A7B49] text-xs font-bold mb-1.5">
+            <Compass className="w-3.5 h-3.5 text-[#89BE88]" />
             <span>Real-Time GPS Safe Haven & Journey Route</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-serif-warm tracking-tight">
+          <h2 className="text-xl sm:text-2xl font-extrabold text-[#37384F] tracking-tight">
             Live Journey & Safe Zone
-          </h1>
-          <p className="text-sm sm:text-base text-slate-600 mt-1 max-w-2xl">
+          </h2>
+          <p className="text-xs sm:text-sm text-[#9AA5B5] mt-0.5 max-w-2xl">
             Watch real-time walked routes, live GPS coordinates, and distance traveled. {patientName ? `${patientName} is` : 'You are'} gently guided and always protected within your safe-zone perimeter.
           </p>
         </div>
@@ -529,18 +529,18 @@ export default function JourneyMap({ orientation, voiceEnabled = true }) {
           {isGuidingHome ? (
             <button
               onClick={handleStopGuidance}
-              className="px-6 py-4 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-base shadow-md transition flex items-center gap-2 cursor-pointer"
+              className="px-5 py-3 rounded-xl bg-[#37384F] hover:bg-[#28293B] text-white font-bold text-sm shadow-xs transition flex items-center gap-2 cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
               <span>Exit Guidance</span>
             </button>
           ) : (
             <button
               onClick={handleGuideMeHome}
-              className="px-8 py-4 rounded-2xl bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white font-extrabold text-lg shadow-lg hover:shadow-xl transition transform hover:-translate-y-0.5 active:translate-y-0 flex items-center gap-3 cursor-pointer"
+              className="px-6 py-3 rounded-xl bg-[#89BE88] hover:bg-[#7FAF7E] text-white font-extrabold text-sm sm:text-base shadow-xs transition flex items-center gap-2.5 cursor-pointer"
               aria-label="Guide me home"
             >
-              <Home className="w-6 h-6 animate-pulse" />
+              <Home className="w-5 h-5" />
               <span>Guide Me Home 🏡</span>
             </button>
           )}
