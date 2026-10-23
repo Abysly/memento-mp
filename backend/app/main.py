@@ -12,7 +12,7 @@ from app.core.database import engine, Base, SessionLocal
 import app.models # Register all SQLAlchemy models
 from app.seed_data import seed_database
 from app.services.face_service import face_service
-from app.api.v1.endpoints import memories, people, faces, orientation, companion, locations, medications, calendar, quiz
+from app.api.v1.endpoints import memories, people, faces, orientation, companion, locations, medications, calendar, quiz, recognition
 
 def run_migrations():
     """Ensures newly added columns are present in existing SQLite tables."""
@@ -157,6 +157,7 @@ app.include_router(locations.router, prefix="/api/v1")
 app.include_router(medications.router, prefix="/api/v1")
 app.include_router(calendar.router, prefix="/api/v1")
 app.include_router(quiz.router, prefix="/api/v1")
+app.include_router(recognition.router, prefix="/api/v1")
 
 @app.get("/")
 def read_root():

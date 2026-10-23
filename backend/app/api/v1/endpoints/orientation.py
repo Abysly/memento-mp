@@ -1,7 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException
+import os
+import uuid
+from pathlib import Path
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy.orm import Session
 from datetime import datetime
-from typing import List
+from typing import List, Optional
 from app.core.database import get_db
 from app.models.orientation import PatientProfile, DailyRoutine
 from app.schemas.orientation import (
@@ -205,3 +208,34 @@ def toggle_routine(routine_id: int, db: Session = Depends(get_db)):
     routine.completed = not routine.completed
     db.commit()
     return {"id": routine.id, "completed": routine.completed}
+
+
+UPLOAD_AVATARS_DIR = Path(__file__).resolve().parents[4] / "ai_tests" / "uploads"
+UPLOAD_AVATARS_DIR.mkdir(parents=True, exist_ok=True)
+
+@router.post("/upload-avatar")
+async def upload_avatar(file: UploadFile = File(...)):
+    """
+    Upload a patient profile avatar/photo from device gallery.
+    Saves image to static media storage and returns the image URL.
+    """
+    suffix = Path(file.filename or "avatar.jpg").suffix.lower() or ".jpg"
+    allowed = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
+    if suffix not in allowed:
+        raise HTTPException(
+            status_code=415,
+            detail=f"Unsupported image type: {suffix}. Allowed: {', '.join(sorted(allowed))}",
+        )
+
+    safe_filename = f"avatar_{uuid.uuid4().hex[:10]}{suffix}"
+    dest_path = UPLOAD_AVATARS_DIR / safe_filename
+
+    content = await file.read()
+    with open(dest_path, "wb") as f:
+        f.write(content)
+
+    return {
+        "image_url": f"/static/uploads/{safe_filename}",
+        "filename": safe_filename,
+    }
+

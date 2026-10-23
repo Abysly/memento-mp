@@ -111,6 +111,15 @@ export const deleteProfile = async (id) => {
   return response.data;
 };
 
+export const uploadProfileAvatar = async (file) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await API.post('/orientation/upload-avatar', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+};
+
 export const toggleRoutine = async (routineId) => {
   const response = await API.post(`/orientation/routines/${routineId}/toggle`);
   return response.data;
@@ -375,5 +384,127 @@ export const nextQuizQuestion = async (sessionId) => {
 
 export const getQuizHistory = async (limit = 10) => {
   const response = await API.get('/quiz/history', { params: { limit } });
+  return response.data;
+};
+
+// --- Face Recognition (Caregiver Workflow) ---
+
+/**
+ * Upload one or more photos for face detection + identity suggestion.
+ * Returns { images_requested, faces_returned, errors, results, pending_clusters_created }
+ */
+export const uploadPhotosForRecognition = async (files) => {
+  const formData = new FormData();
+  for (const file of files) {
+    formData.append('files', file);
+  }
+  const response = await API.post('/recognition/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 120000, // model inference can be slow
+  });
+  return response.data;
+};
+
+/** List all faces currently awaiting caregiver review. */
+export const getPendingFaces = async () => {
+  const response = await API.get('/recognition/faces/pending');
+  return response.data;
+};
+
+/** URL to a cropped JPEG of a specific face (use as <img src={...}> directly). */
+export const getFaceCropUrl = (faceId) =>
+  `${BACKEND_URL}/api/v1/recognition/faces/${encodeURIComponent(faceId)}/crop`;
+
+/** List all known people in the face recognition store. */
+export const getRecognitionPeople = async () => {
+  const response = await API.get('/recognition/people');
+  return response.data;
+};
+
+/** Confirm a suggested identity match after caregiver review. */
+export const confirmFaceMatch = async (faceId, personId) => {
+  const formData = new FormData();
+  formData.append('person_id', personId);
+  const response = await API.post(
+    `/recognition/faces/${encodeURIComponent(faceId)}/confirm-match`,
+    formData,
+    { headers: { 'Content-Type': 'multipart/form-data' } }
+  );
+  return response.data;
+};
+
+/** Name an unknown face, creating a new person record if needed. */
+export const confirmUnknownFace = async (faceId, name, relationship = '') => {
+  const formData = new FormData();
+  formData.append('name', name);
+  formData.append('relationship', relationship);
+  const response = await API.post(
+    `/recognition/faces/${encodeURIComponent(faceId)}/confirm-unknown`,
+    formData,
+    { headers: { 'Content-Type': 'multipart/form-data' } }
+  );
+  return response.data;
+};
+
+/** Mark a face as the patient after caregiver verification. */
+export const confirmFaceAsPatient = async (faceId) => {
+  const response = await API.post(
+    `/recognition/faces/${encodeURIComponent(faceId)}/confirm-patient`
+  );
+  return response.data;
+};
+
+/** List all pending unknown-face clusters. */
+export const getPendingClusters = async () => {
+  const response = await API.get('/recognition/clusters');
+  return response.data;
+};
+
+/** Get face details for a specific cluster (for individual review). */
+export const getClusterDetails = async (clusterId) => {
+  const response = await API.get(
+    `/recognition/clusters/${encodeURIComponent(clusterId)}`
+  );
+  return response.data;
+};
+
+/**
+ * Bulk-confirm a cluster after explicit caregiver review.
+ * caregiver_reviewed must be true (set by UI only after the caregiver clicks confirm).
+ */
+export const confirmCluster = async (clusterId, name, relationship = '') => {
+  const formData = new FormData();
+  formData.append('name', name);
+  formData.append('relationship', relationship);
+  formData.append('caregiver_reviewed', 'true');
+  const response = await API.post(
+    `/recognition/clusters/${encodeURIComponent(clusterId)}/confirm`,
+    formData,
+    { headers: { 'Content-Type': 'multipart/form-data' } }
+  );
+  return response.data;
+};
+
+/**
+ * Dismiss / remove an unneeded face so it no longer appears in review.
+ */
+export const dismissFace = async (faceId) => {
+  const response = await API.delete(`/recognition/faces/${encodeURIComponent(faceId)}`);
+  return response.data;
+};
+
+/**
+ * Dismiss all currently pending faces in bulk.
+ */
+export const dismissAllPendingFaces = async () => {
+  const response = await API.post('/recognition/faces/dismiss-all');
+  return response.data;
+};
+
+/**
+ * Dismiss an entire pending cluster and all its faces.
+ */
+export const dismissCluster = async (clusterId) => {
+  const response = await API.delete(`/recognition/clusters/${encodeURIComponent(clusterId)}`);
   return response.data;
 };

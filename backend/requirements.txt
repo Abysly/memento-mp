@@ -7,3 +7,7 @@ python-multipart==0.0.32
 face-recognition==1.3.0
 Pillow>=10.0.0
 google-genai>=1.0.0
+# Face recognition engine (InsightFace / buffalo_l)
+insightface>=2.1
+onnxruntime>=1.17.0
+opencv-python>=4.8.0
