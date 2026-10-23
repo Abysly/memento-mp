@@ -324,3 +324,56 @@ export const dismissReminder = async (id) => {
   const response = await API.post(`/calendar/reminders/${id}/dismiss`);
   return response.data;
 };
+
+// --- Memory Quiz System ---
+export const getQuizAvailability = async (patientId = null) => {
+  const params = patientId ? { patient_id: patientId } : {};
+  const response = await API.get('/quiz/availability', { params });
+  return response.data;
+};
+
+export const createQuizSession = async (sessionData) => {
+  const response = await API.post('/quiz/sessions', sessionData);
+  return response.data;
+};
+
+export const getQuizSession = async (sessionId) => {
+  const cleanId = cleanNumericId(sessionId);
+  const response = await API.get(`/quiz/sessions/${cleanId}`);
+  return response.data;
+};
+
+export const submitQuizAnswer = async (sessionId, answer) => {
+  const cleanId = cleanNumericId(sessionId);
+  const response = await API.post(`/quiz/sessions/${cleanId}/answer`, { answer });
+  return response.data;
+};
+
+export const requestQuizHint = async (sessionId) => {
+  const cleanId = cleanNumericId(sessionId);
+  const response = await API.post(`/quiz/sessions/${cleanId}/hint`);
+  return response.data;
+};
+
+export const revealQuizAnswer = async (sessionId) => {
+  const cleanId = cleanNumericId(sessionId);
+  const response = await API.post(`/quiz/sessions/${cleanId}/reveal`);
+  return response.data;
+};
+
+export const skipQuizQuestion = async (sessionId) => {
+  const cleanId = cleanNumericId(sessionId);
+  const response = await API.post(`/quiz/sessions/${cleanId}/skip`);
+  return response.data;
+};
+
+export const nextQuizQuestion = async (sessionId) => {
+  const cleanId = cleanNumericId(sessionId);
+  const response = await API.post(`/quiz/sessions/${cleanId}/next`);
+  return response.data;
+};
+
+export const getQuizHistory = async (limit = 10) => {
+  const response = await API.get('/quiz/history', { params: { limit } });
+  return response.data;
+};

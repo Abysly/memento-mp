@@ -44,7 +44,7 @@ export default function Navbar({
     { id: 'journey', featureKey: 'journey', label: 'Safe Zone & Journey', icon: Navigation },
     { id: 'scanner', featureKey: 'scanner', label: 'Face Scanner', icon: ScanFace },
     { id: 'companion', featureKey: 'companion', label: 'Ask Memento', icon: Sparkles },
-    { id: 'games', featureKey: 'games', label: 'Recall Games', icon: Gamepad2 },
+    { id: 'quiz', featureKey: 'games', label: 'Memory Quiz', icon: Sparkles },
     { id: 'add', featureKey: 'addMemory', label: 'Add Memory', icon: PlusCircle },
   ];
 
@@ -293,7 +293,7 @@ export default function Navbar({
           >
             {visibleTabs.map((tab) => {
               const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
+              const isActive = activeTab === tab.id || (tab.id === 'quiz' && activeTab === 'games') || (tab.id === 'games' && activeTab === 'quiz');
               const isAdd = tab.id === 'add';
               return (
                 <button

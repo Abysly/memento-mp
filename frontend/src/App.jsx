@@ -6,6 +6,7 @@ import FamiliarPeople from './components/FamiliarPeople';
 import FaceScanner from './components/FaceScanner';
 import AskMemento from './components/AskMemento';
 import CognitiveGames from './components/CognitiveGames';
+import MemoryQuiz from './components/MemoryQuiz';
 import GroundingModal from './components/GroundingModal';
 import AddMemoryModal from './components/AddMemoryModal';
 import JourneyMap from './components/JourneyMap';
@@ -136,9 +137,13 @@ function App() {
         'journey',
         'scanner',
         'companion',
+        'quiz',
         'games',
       ];
-      const nextTab = allowedOrder.find((tab) => enabledFeatures[tab] !== false) || 'today';
+      const nextTab = allowedOrder.find((tab) => {
+        if (tab === 'quiz') return enabledFeatures['games'] !== false;
+        return enabledFeatures[tab] !== false;
+      }) || 'today';
       setActiveTab(nextTab);
     }
   }, [enabledFeatures, activeTab, mode]);
@@ -269,10 +274,12 @@ function App() {
               />
             )}
 
-            {activeTab === 'games' && (
-              <CognitiveGames
-                people={people}
-                memories={memories}
+            {(activeTab === 'quiz' || activeTab === 'games') && (
+              <MemoryQuiz
+                onNavigateTab={setActiveTab}
+                onOpenAddModal={() => setIsAddModalOpen(true)}
+                voiceEnabled={voiceEnabled}
+                patientProfile={orientation}
               />
             )}
 
