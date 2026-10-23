@@ -39,7 +39,7 @@ export default function MemoryManager() {
   };
 
   return (
-    <div className="max-w-xl mx-auto p-6 bg-white rounded-lg shadow-md mt-10">
+    <div className="max-w-xl mx-auto p-6 bg-white rounded-2xl border border-[#DDEBDD] mt-10 text-[#37384F]">
       <h2 className="text-2xl font-bold mb-4 text-gray-800">Memento Vault</h2>
 
       {/* Form to create a memory */}
@@ -50,7 +50,7 @@ export default function MemoryManager() {
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
+            className="mt-1 block w-full p-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#89BE88] focus:border-[#89BE88]"
             placeholder="A core memory..."
             required
           />
@@ -60,14 +60,14 @@ export default function MemoryManager() {
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
+            className="mt-1 block w-full p-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#89BE88] focus:border-[#89BE88]"
             placeholder="What happened?"
           />
         </div>
         <button
           type="submit"
           disabled={loading}
-          className="w-full bg-blue-600 text-white p-2 rounded-md hover:bg-blue-700 transition"
+          className="w-full bg-[#6FA66D] text-white p-2 rounded-lg hover:bg-[#5F965E] transition"
         >
           {loading ? 'Saving...' : 'Add Memory'}
         </button>
@@ -80,7 +80,7 @@ export default function MemoryManager() {
           <p className="text-gray-500">No memories found. Add one above!</p>
         ) : (
           memories.map((mem) => (
-            <div key={mem.id} className="p-4 border border-gray-200 rounded-md bg-gray-50 shadow-sm">
+            <div key={mem.id} className="p-4 border border-[#DDEBDD] rounded-xl bg-[#F4F8F2]">
               <h4 className="font-bold text-gray-800">{mem.title}</h4>
               <p className="text-gray-600 text-sm mt-1">{mem.description || 'No description provided.'}</p>
               <span className="text-xs text-gray-400 mt-2 block">

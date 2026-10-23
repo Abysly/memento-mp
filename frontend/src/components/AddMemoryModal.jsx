@@ -518,21 +518,21 @@ export default function AddMemoryModal({
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* 1. Photo Upload & Preview Section */}
-          <div className="bg-amber-50/60 rounded-2xl p-4 sm:p-5 border border-amber-200/60 space-y-3">
+          <div className="bg-[#F4F8F2] rounded-2xl p-4 sm:p-5 border border-[#DDEBDD] space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <ImageIcon className="w-4 h-4 text-rose-500" />
+                <ImageIcon className="w-4 h-4 text-[#5F965E]" />
                 <span>Memory Photograph</span>
               </label>
 
               {/* Source Tabs */}
-              <div className="flex items-center bg-white/80 rounded-xl p-0.5 border border-amber-200 text-xs font-bold">
+              <div className="flex items-center bg-white rounded-xl p-0.5 border border-[#DDEBDD] text-xs font-bold">
                 <button
                   type="button"
                   onClick={() => setPhotoSource('upload')}
                   className={`px-3 py-1 rounded-lg transition ${
                     photoSource === 'upload'
-                      ? 'bg-rose-500 text-white shadow-xs'
+                      ? 'bg-[#6FA66D] text-white'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -543,7 +543,7 @@ export default function AddMemoryModal({
                   onClick={() => setPhotoSource('url')}
                   className={`px-3 py-1 rounded-lg transition ${
                     photoSource === 'url'
-                      ? 'bg-rose-500 text-white shadow-xs'
+                      ? 'bg-[#6FA66D] text-white'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -554,7 +554,7 @@ export default function AddMemoryModal({
                   onClick={() => setPhotoSource('presets')}
                   className={`px-3 py-1 rounded-lg transition ${
                     photoSource === 'presets'
-                      ? 'bg-rose-500 text-white shadow-xs'
+                      ? 'bg-[#6FA66D] text-white'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -568,7 +568,7 @@ export default function AddMemoryModal({
               <div>
                 <div
                   onClick={() => fileInputRef.current?.click()}
-                  className="relative rounded-2xl border-2 border-dashed border-amber-300 hover:border-rose-400 bg-white/80 hover:bg-white transition cursor-pointer p-4 sm:p-6 text-center group"
+                  className="relative rounded-2xl border-2 border-dashed border-[#B8D4B6] hover:border-[#89BE88] bg-white hover:bg-[#FAFCF9] transition cursor-pointer p-4 sm:p-6 text-center group"
                 >
                   {photoPreview || imageUrl ? (
                     <div className="relative max-h-56 mx-auto overflow-hidden rounded-xl">
@@ -595,7 +595,7 @@ export default function AddMemoryModal({
                     </div>
                   ) : (
                     <div className="space-y-2 py-4">
-                      <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto group-hover:scale-110 transition-transform">
+                      <div className="w-12 h-12 rounded-full bg-[#E4F0E2] text-[#4A7B49] flex items-center justify-center mx-auto">
                         <Upload className="w-6 h-6" />
                       </div>
                       <p className="text-sm font-bold text-slate-800">
@@ -617,7 +617,7 @@ export default function AddMemoryModal({
                 </div>
 
                 {isUploadingPhoto && (
-                  <div className="flex items-center justify-center gap-2 mt-2 text-xs font-bold text-rose-600 animate-pulse">
+                  <div className="flex items-center justify-center gap-2 mt-2 text-xs font-bold text-[#4A7B49] animate-pulse">
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                     <span>Analyzing photo metadata & recognizing familiar faces...</span>
                   </div>
@@ -625,10 +625,10 @@ export default function AddMemoryModal({
 
                 {/* EXIF Metadata Auto-Detected Reassurance Banner */}
                 {exifMetadata?.has_exif && (
-                  <div className="mt-3 p-3.5 rounded-2xl bg-gradient-to-r from-amber-50 via-rose-50 to-emerald-50 border border-amber-200 text-xs text-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in shadow-xs">
+                  <div className="mt-3 p-3.5 rounded-2xl bg-[#F4F8F2] border border-[#DDEBDD] text-xs text-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
                     <div className="flex items-start sm:items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 shadow-xs">
-                        <Sparkles className="w-4 h-4 text-rose-500" />
+                      <div className="w-8 h-8 rounded-xl bg-[#E4F0E2] text-[#4A7B49] flex items-center justify-center shrink-0">
+                        <Sparkles className="w-4 h-4 text-[#5F965E]" />
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
@@ -662,7 +662,7 @@ export default function AddMemoryModal({
                     setPhotoPreview('');
                   }}
                   placeholder="Paste direct image link: https://..."
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm bg-white"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm bg-white"
                 />
                 {imageUrl && (
                   <div className="relative h-44 w-full rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
@@ -691,8 +691,8 @@ export default function AddMemoryModal({
                     }}
                     className={`relative rounded-xl overflow-hidden border-2 transition text-left group aspect-video ${
                       imageUrl === preset.url
-                        ? 'border-rose-500 ring-2 ring-rose-400/50'
-                        : 'border-slate-200 hover:border-amber-300'
+                        ? 'border-[#6FA66D] ring-2 ring-[#89BE88]/40'
+                        : 'border-slate-200 hover:border-[#B8D4B6]'
                     }`}
                   >
                     <img
@@ -743,7 +743,7 @@ export default function AddMemoryModal({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Afternoon Tea in the Tea Gardens"
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-base font-serif-warm font-semibold text-slate-900"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-base font-serif-warm font-semibold text-slate-900"
               />
             </div>
 
@@ -751,13 +751,13 @@ export default function AddMemoryModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1 flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-rose-500" />
+                  <Calendar className="w-3.5 h-3.5 text-[#5F965E]" />
                   <span>Life Chapter (Time Anchor)</span>
                 </label>
                 <select
                   value={era}
                   onChange={(e) => setEra(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm bg-white font-medium"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm bg-white font-medium"
                 >
                   <option value="This Week & Recent Days">🌸 This Week & Recent Days</option>
                   <option value="Last Summer & Recent Trips (2025–2026)">
@@ -779,7 +779,7 @@ export default function AddMemoryModal({
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm bg-white font-medium"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm bg-white font-medium"
                 >
                   <option value="Family">Family</option>
                   <option value="Travel">Travel</option>
@@ -800,7 +800,7 @@ export default function AddMemoryModal({
                   value={dateOccurred}
                   onChange={(e) => setDateOccurred(e.target.value)}
                   placeholder="e.g. August 2026 or Summer 1984"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm"
                 />
               </div>
 
@@ -814,7 +814,7 @@ export default function AddMemoryModal({
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="e.g. Munnar, Kerala or Maplewood Garden"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm"
                 />
               </div>
             </div>
@@ -822,7 +822,7 @@ export default function AddMemoryModal({
             {/* Tagged Loved Ones & Quick Select */}
             <div className="space-y-2">
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-indigo-600" />
+                <Users className="w-3.5 h-3.5 text-[#5F965E]" />
                 <span>Tagged Loved Ones</span>
               </label>
               <input
@@ -830,7 +830,7 @@ export default function AddMemoryModal({
                 value={taggedPeople}
                 onChange={(e) => setTaggedPeople(e.target.value)}
                 placeholder="e.g. Sarah Vance, Abhijith, Hari"
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm"
               />
 
               {/* Familiar People Quick Chips */}
@@ -850,8 +850,8 @@ export default function AddMemoryModal({
                         onClick={() => handleTogglePersonChip(person.name)}
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition ${
                           isTagged
-                            ? 'bg-indigo-600 text-white shadow-xs'
-                            : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+                            ? 'bg-[#6FA66D] text-white'
+                            : 'bg-[#EAF3E8] text-[#4A7B49] hover:bg-[#DDEBDD]'
                         }`}
                       >
                         {isTagged && <Check className="w-3 h-3" />}
@@ -869,11 +869,11 @@ export default function AddMemoryModal({
             </div>
 
             {/* --- 3. VOICE TO MEMORY & LIVE DICTATION SECTION --- */}
-            <div className="bg-gradient-to-br from-rose-50/80 via-amber-50/50 to-orange-50/60 rounded-2xl p-4 sm:p-5 border border-rose-200/70 space-y-4">
+            <div className="bg-[#F4F8F2] rounded-2xl p-4 sm:p-5 border border-[#DDEBDD] space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                    <Mic className="w-4 h-4 text-rose-600" />
+                    <Mic className="w-4 h-4 text-[#5F965E]" />
                     <span>Voice to Memory (Speech-to-Text & Audio Vault)</span>
                   </h3>
                   <p className="text-xs text-slate-500">
@@ -889,8 +889,8 @@ export default function AddMemoryModal({
                     onClick={handleToggleDictation}
                     className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow-xs ${
                       isListening
-                        ? 'bg-rose-600 text-white animate-pulse shadow-md ring-2 ring-rose-400'
-                        : 'bg-white border border-rose-200 text-rose-700 hover:bg-rose-50'
+                        ? 'bg-[#6FA66D] text-white animate-pulse ring-2 ring-[#89BE88]'
+                        : 'bg-white border border-[#CFE3CE] text-[#4A7B49] hover:bg-[#EDF5EB]'
                     }`}
                     title={isListening ? 'Stop live speech dictation' : 'Speak into microphone'}
                   >
@@ -901,7 +901,7 @@ export default function AddMemoryModal({
                       </>
                     ) : (
                       <>
-                        <Mic className="w-3.5 h-3.5 text-rose-500" />
+                        <Mic className="w-3.5 h-3.5 text-[#5F965E]" />
                         <span>Speak to Type</span>
                       </>
                     )}
@@ -913,8 +913,8 @@ export default function AddMemoryModal({
                     onClick={isRecordingVoice ? stopVoiceRecording : startVoiceRecording}
                     className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow-xs ${
                       isRecordingVoice
-                        ? 'bg-amber-600 text-white animate-bounce'
-                        : 'bg-white border border-amber-300 text-amber-900 hover:bg-amber-50'
+                        ? 'bg-rose-600 text-white animate-pulse'
+                        : 'bg-white border border-[#CFE3CE] text-[#4A7B49] hover:bg-[#EDF5EB]'
                     }`}
                   >
                     {isRecordingVoice ? (
@@ -924,7 +924,7 @@ export default function AddMemoryModal({
                       </>
                     ) : (
                       <>
-                        <FileAudio className="w-3.5 h-3.5 text-amber-600" />
+                        <FileAudio className="w-3.5 h-3.5 text-[#5F965E]" />
                         <span>Record Voice Note</span>
                       </>
                     )}
@@ -952,13 +952,13 @@ export default function AddMemoryModal({
 
               {/* Listening Active Indicator & Live Interim Wave */}
               {isListening && (
-                <div className="p-3 bg-white/90 rounded-xl border border-rose-300 flex items-center gap-3 animate-fade-in">
+                <div className="p-3 bg-white rounded-xl border border-[#CFE3CE] flex items-center gap-3 animate-fade-in">
                   <div className="flex items-center gap-1">
-                    <span className="w-1.5 h-4 bg-rose-500 rounded-full animate-pulse" />
-                    <span className="w-1.5 h-6 bg-rose-500 rounded-full animate-pulse delay-75" />
-                    <span className="w-1.5 h-3 bg-rose-500 rounded-full animate-pulse delay-150" />
+                    <span className="w-1.5 h-4 bg-[#89BE88] rounded-full animate-pulse" />
+                    <span className="w-1.5 h-6 bg-[#89BE88] rounded-full animate-pulse delay-75" />
+                    <span className="w-1.5 h-3 bg-[#89BE88] rounded-full animate-pulse delay-150" />
                   </div>
-                  <div className="flex-1 text-xs text-rose-900 font-medium italic">
+                  <div className="flex-1 text-xs text-[#4A7B49] font-medium italic">
                     {interimTranscript || 'Speak naturally into your microphone...'}
                   </div>
                 </div>
@@ -966,7 +966,7 @@ export default function AddMemoryModal({
 
               {/* Uploading Audio Progress Indicator */}
               {isUploadingAudio && (
-                <div className="flex items-center justify-center gap-2 p-2 text-xs font-bold text-rose-700 animate-pulse bg-white/80 rounded-xl">
+                <div className="flex items-center justify-center gap-2 p-2 text-xs font-bold text-[#4A7B49] animate-pulse bg-white rounded-xl">
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                   <span>Transcribing voice and attaching audio clip...</span>
                 </div>
@@ -974,12 +974,12 @@ export default function AddMemoryModal({
 
               {/* Attached Audio Preview Player */}
               {(audioUrl || recordedAudioPreview) && (
-                <div className="p-3.5 bg-white rounded-xl border border-rose-200 shadow-xs flex items-center justify-between gap-3 animate-fade-in">
+                <div className="p-3.5 bg-white rounded-xl border border-[#DDEBDD] flex items-center justify-between gap-3 animate-fade-in">
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
                       onClick={handleTogglePlayRecordedAudio}
-                      className="w-10 h-10 rounded-full bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center shadow-sm transition shrink-0"
+                      className="w-10 h-10 rounded-full bg-[#6FA66D] hover:bg-[#5F965E] text-white flex items-center justify-center transition shrink-0"
                     >
                       {isPlayingRecordedAudio ? (
                         <Pause className="w-4 h-4" />
@@ -989,7 +989,7 @@ export default function AddMemoryModal({
                     </button>
                     <div>
                       <div className="flex items-center gap-1.5">
-                        <Music className="w-3.5 h-3.5 text-rose-600" />
+                        <Music className="w-3.5 h-3.5 text-[#5F965E]" />
                         <span className="text-xs font-bold text-slate-800">
                           Authentic Voice Recording Attached
                         </span>
@@ -1021,7 +1021,7 @@ export default function AddMemoryModal({
                   value={anecdote}
                   onChange={(e) => setAnecdote(e.target.value)}
                   placeholder="Words will type here as you speak, or type details like: 'We had warm chamomile tea while listening to the birds...'"
-                  className="w-full px-4 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm bg-white font-medium"
+                  className="w-full px-4 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm bg-white font-medium"
                 />
               </div>
             </div>
@@ -1029,7 +1029,7 @@ export default function AddMemoryModal({
             {/* Emotional Tone Chips */}
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 flex items-center gap-1">
-                <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-400" />
+                <Heart className="w-3.5 h-3.5 text-[#5F965E]" />
                 <span>Emotional Feeling</span>
               </label>
               <div className="flex flex-wrap gap-2">
@@ -1042,8 +1042,8 @@ export default function AddMemoryModal({
                       onClick={() => handleToggleEmotion(emo)}
                       className={`px-3 py-1 rounded-xl text-xs font-bold transition ${
                         isSelected
-                          ? 'bg-rose-500 text-white shadow-xs'
-                          : 'bg-rose-50 text-rose-800 hover:bg-rose-100'
+                          ? 'bg-[#6FA66D] text-white'
+                          : 'bg-[#EAF3E8] text-[#4A7B49] hover:bg-[#DDEBDD]'
                       }`}
                     >
                       {isSelected ? '✓ ' : ''}
@@ -1068,7 +1068,7 @@ export default function AddMemoryModal({
                       onClick={handleToggleAudioPreview}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
                         isPlayingAudio
-                          ? 'bg-rose-600 text-white animate-pulse'
+                          ? 'bg-[#6FA66D] text-white animate-pulse'
                           : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                       }`}
                       title={isPlayingAudio ? 'Stop audio' : 'Listen to story aloud'}
@@ -1076,7 +1076,7 @@ export default function AddMemoryModal({
                       {isPlayingAudio ? (
                         <VolumeX className="w-3.5 h-3.5" />
                       ) : (
-                        <Volume2 className="w-3.5 h-3.5 text-rose-500" />
+                        <Volume2 className="w-3.5 h-3.5 text-[#5F965E]" />
                       )}
                       <span>{isPlayingAudio ? 'Stop Listening' : 'Preview Audio'}</span>
                     </button>
@@ -1086,7 +1086,7 @@ export default function AddMemoryModal({
                     type="button"
                     onClick={handleGenerateStory}
                     disabled={isGeneratingStory}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-600 hover:to-amber-600 text-white text-xs font-bold shadow-xs hover:shadow-md transition disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#6FA66D] hover:bg-[#5F965E] text-white text-xs font-bold transition disabled:opacity-50"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>{isGeneratingStory ? 'Crafting Narrative...' : 'Generate AI Story'}</span>
@@ -1099,7 +1099,7 @@ export default function AddMemoryModal({
                 value={aiStory}
                 onChange={(e) => setAiStory(e.target.value)}
                 placeholder="Click 'Generate AI Story' to let Memento compose a soothing retelling, or write your own gentle story..."
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm font-serif-warm leading-relaxed bg-white"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm font-serif-warm leading-relaxed bg-white"
               />
             </div>
           </div>
@@ -1116,7 +1116,7 @@ export default function AddMemoryModal({
             <button
               type="submit"
               disabled={isSaving}
-              className="px-7 py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 disabled:opacity-50 text-white font-bold text-sm shadow-md hover:shadow-lg transition flex items-center gap-2 transform active:scale-98"
+              className="px-7 py-3 rounded-xl bg-[#6FA66D] hover:bg-[#5F965E] disabled:opacity-50 text-white font-bold text-sm transition flex items-center gap-2"
             >
               {isSaving ? (
                 <>

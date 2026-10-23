@@ -89,6 +89,18 @@ function formatFriendlyDate(d) {
   });
 }
 
+// Safely extract numeric IDs from objects, prefixed IDs (for example, "event-14"), or numbers.
+function extractNumericId(val) {
+  if (val === null || val === undefined) return null;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : null;
+  if (typeof val === 'object') return extractNumericId(val.raw_id ?? val.id ?? val.source_id);
+  if (typeof val === 'string') {
+    const parsed = Number.parseInt(val.includes('-') ? val.split('-').at(-1) : val, 10);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+  return null;
+}
+
 export default function RoutineCalendar({
   patientName = 'Patient',
   mode = 'patient', // 'patient' or 'caregiver'
@@ -342,7 +354,7 @@ export default function RoutineCalendar({
         category: ev.category,
         description: ev.description,
         is_recurring: false,
-        item_type: ev.event_type || 'date_event',
+        item_type: ev.is_note ? 'note' : ev.is_routine ? 'date_routine' : 'date_event',
         location: ev.location,
         has_reminder: ev.reminder_enabled,
       });
@@ -372,26 +384,6 @@ export default function RoutineCalendar({
       showStatus('error', 'Failed to save new routine order');
       loadRoutines();
     }
-  };
-
-  // Safely extract numeric ID from an object, hyphenated ID string (e.g. "event-14"), or integer
-  const extractNumericId = (val) => {
-    if (val === null || val === undefined) return null;
-    if (typeof val === 'number') return isNaN(val) ? null : val;
-    if (typeof val === 'object') {
-      const candidate = val.raw_id ?? val.id ?? val.source_id;
-      return extractNumericId(candidate);
-    }
-    if (typeof val === 'string') {
-      if (val.includes('-')) {
-        const parts = val.split('-');
-        const parsed = parseInt(parts[parts.length - 1], 10);
-        return isNaN(parsed) ? null : parsed;
-      }
-      const parsed = parseInt(val, 10);
-      return isNaN(parsed) ? null : parsed;
-    }
-    return null;
   };
 
   // Toggle routine enabled
@@ -767,7 +759,7 @@ export default function RoutineCalendar({
                       <div
                         key={ev.id}
                         className={`text-[10px] sm:text-xs font-semibold px-1.5 py-0.5 rounded truncate ${
-                          ev.event_type === 'note'
+                          ev.is_note
                             ? 'bg-slate-100 text-slate-700'
                             : CATEGORY_COLORS[ev.category] || 'bg-rose-100 text-rose-800'
                         }`}
@@ -868,7 +860,7 @@ export default function RoutineCalendar({
                         <div
                           key={ev.id}
                           className={`p-2.5 rounded-xl border text-xs space-y-1 ${
-                            ev.event_type === 'note'
+                            ev.is_note
                               ? 'bg-slate-50 border-slate-200 text-slate-800'
                               : 'bg-white border-slate-200 text-slate-800 shadow-xs'
                           }`}
@@ -1158,7 +1150,7 @@ export default function RoutineCalendar({
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <p className="text-xs text-slate-600 whitespace-pre-wrap">{note.content}</p>
+                      <p className="text-xs text-slate-600 whitespace-pre-wrap">{note.description}</p>
                     </div>
                   ))}
                 </div>
@@ -1523,7 +1515,6 @@ function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSa
   const [reminderMinutesBefore, setReminderMinutesBefore] = useState(
     eventItem?.reminder_minutes_before ?? 15
   );
-  const [eventType, setEventType] = useState(eventItem?.event_type || 'date_event');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -1555,7 +1546,7 @@ function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSa
         linked_person_id: linkedPersonId ? Number(linkedPersonId) : null,
         reminder_enabled: reminderEnabled,
         reminder_minutes_before: reminderEnabled ? Number(reminderMinutesBefore) : 0,
-        event_type: eventType,
+        is_note: false,
       };
 
       const eventId = extractNumericId(eventItem);
@@ -2038,9 +2029,9 @@ function NoteModal({ isOpen, onClose, defaultDate, onSaved }) {
         title: title.trim() || 'Day Note',
         description: content.trim(),
         event_date: noteDate,
-        event_type: 'note',
+        is_note: true,
         is_all_day: true,
-        category: 'Other',
+        category: 'note',
       };
       await createCalendarEvent(payload);
       onSaved();
