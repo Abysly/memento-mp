@@ -14,6 +14,8 @@ import CaregiverPortal from './components/CaregiverPortal';
 import ProfileSettingsModal from './components/ProfileSettingsModal';
 import RoutineCalendar from './components/RoutineCalendar';
 import CaregiverPinModal from './components/CaregiverPinModal';
+import AddNewPatientModal from './components/AddNewPatientModal';
+import WelcomeScreen from './components/WelcomeScreen';
 import { DEFAULT_FEATURES } from './utils/constants';
 import {
   getMemories,
@@ -29,6 +31,8 @@ import {
   Shield,
   HeartHandshake,
   UserCheck,
+  UserPlus,
+  LogOut,
   Calendar as CalendarIcon,
   Menu,
   X as CloseIcon,
@@ -50,6 +54,10 @@ function App() {
   const [isGroundingOpen, setIsGroundingOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isProfileSettingsOpen, setIsProfileSettingsOpen] = useState(false);
+  const [isAddPatientModalOpen, setIsAddPatientModalOpen] = useState(false);
+  const [isWelcomeScreenActive, setIsWelcomeScreenActive] = useState(() => {
+    return localStorage.getItem('memento_entered') !== 'true';
+  });
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
   const [pinCallback, setPinCallback] = useState(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -83,6 +91,13 @@ function App() {
       setOrientation(oriData);
       setMemories(memData);
       setPeople(pplData);
+
+      const hasPatientRecord = Boolean(oriData?.id && oriData?.patient_name);
+      if (!hasPatientRecord) {
+        setIsWelcomeScreenActive(true);
+        localStorage.removeItem('memento_entered');
+      }
+
       if (oriData?.enabled_features) {
         try {
           const parsed = JSON.parse(oriData.enabled_features);
@@ -210,6 +225,31 @@ function App() {
     }
   };
 
+  const hasPatient = Boolean(orientation?.id && orientation?.patient_name);
+
+  const handleEnterMemento = () => {
+    if (hasPatient) {
+      localStorage.setItem('memento_entered', 'true');
+      setIsWelcomeScreenActive(false);
+    } else {
+      setIsAddPatientModalOpen(true);
+    }
+  };
+
+  const handleLeaveMemento = () => {
+    localStorage.removeItem('memento_entered');
+    setIsWelcomeScreenActive(true);
+    stopSpeech();
+  };
+
+  const handleSwitchToPatientView = () => {
+    if (!hasPatient) {
+      setIsAddPatientModalOpen(true);
+      return;
+    }
+    setMode('patient');
+  };
+
   const handleRequestCaregiverAccess = (callback = null) => {
     if (mode === 'caregiver') {
       if (typeof callback === 'function') callback();
@@ -234,6 +274,9 @@ function App() {
             onOpenGrounding={() => setIsGroundingOpen(true)}
             onOpenAddModal={mode === 'caregiver' ? () => setIsAddModalOpen(true) : null}
             onOpenProfileSettings={() => setIsProfileSettingsOpen(true)}
+            onOpenAddPatient={() => setIsAddPatientModalOpen(true)}
+            onLeaveMemento={handleLeaveMemento}
+            hasPatient={hasPatient}
             patientName={orientation?.preferred_name || null}
             patientAvatar={orientation?.avatar_url}
             enabledFeatures={enabledFeatures}
@@ -262,20 +305,30 @@ function App() {
             </button>
             <button
               onClick={() => {
+                if (!hasPatient) {
+                  setIsAddPatientModalOpen(true);
+                  return;
+                }
                 if (mode === 'patient') {
                   handleRequestCaregiverAccess(() => setIsProfileSettingsOpen(true));
                 } else {
                   setIsProfileSettingsOpen(true);
                 }
               }}
-              className="w-8 h-8 rounded-full overflow-hidden border border-white"
+              className="w-8 h-8 rounded-full overflow-hidden border border-white bg-white/20 flex items-center justify-center text-white"
               aria-label="Profile settings"
             >
-              <img
-                src={orientation?.avatar_url || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80'}
-                alt="Profile"
-                className="w-full h-full object-cover"
-              />
+              {orientation?.avatar_url ? (
+                <img
+                  src={orientation.avatar_url}
+                  alt="Profile"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="text-xs font-bold uppercase">
+                  {orientation?.preferred_name ? orientation.preferred_name.slice(0, 1) : '+'}
+                </span>
+              )}
             </button>
           </div>
         </div>
@@ -377,7 +430,7 @@ function App() {
                 if (mode === 'patient') {
                   handleRequestCaregiverAccess();
                 } else {
-                  setMode('patient');
+                  handleSwitchToPatientView();
                 }
               }}
               className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold bg-[#37384F] text-white mt-2 flex items-center justify-between"
@@ -388,6 +441,17 @@ function App() {
               ) : (
                 <UserCheck className="w-3.5 h-3.5 text-emerald-300" />
               )}
+            </button>
+
+            <button
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                handleLeaveMemento();
+              }}
+              className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold bg-white/20 hover:bg-white/30 text-white flex items-center justify-between mt-1"
+            >
+              <span>Leave Memento</span>
+              <LogOut className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
@@ -456,9 +520,9 @@ function App() {
               {/* Mode Indicator / Caregiver Access Badge */}
               {mode === 'caregiver' ? (
                 <button
-                  onClick={() => setMode('patient')}
+                  onClick={handleSwitchToPatientView}
                   className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#37384F] hover:bg-[#2A2B3D] text-white text-xs font-bold transition shadow-xs"
-                  title="Lock caregiver portal and return to patient view"
+                  title="Return to patient view"
                 >
                   <UserCheck className="w-3.5 h-3.5 text-emerald-300" />
                   <span>Return to Patient View</span>
@@ -473,6 +537,16 @@ function App() {
                   <span>Caregiver Access</span>
                 </button>
               )}
+
+              {/* Leave Memento (Logout) Button */}
+              <button
+                onClick={handleLeaveMemento}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#EAEAEC] hover:border-rose-300 text-xs font-bold text-[#37384F] hover:text-rose-600 transition shadow-xs"
+                title="Leave Memento (Logout)"
+              >
+                <LogOut className="w-3.5 h-3.5 text-[#9AA5B5]" />
+                <span>Leave Memento</span>
+              </button>
 
               {/* Toggle Contextual Right Panel */}
               <button
@@ -523,11 +597,31 @@ function App() {
                 people={people}
                 orientation={orientation}
                 onDataChanged={loadAllData}
-                onSwitchToPatientView={() => setMode('patient')}
+                onSwitchToPatientView={handleSwitchToPatientView}
                 onOpenProfileSettings={() => setIsProfileSettingsOpen(true)}
+                onOpenAddPatient={() => setIsAddPatientModalOpen(true)}
               />
+            ) : !hasPatient ? (
+              /* Patient Mode View when Patient is Deleted / No Patient Exists */
+              <div className="flex flex-col items-center justify-center py-20 px-4 text-center max-w-md mx-auto space-y-4">
+                <div className="w-16 h-16 rounded-3xl bg-[#89BE88]/15 text-[#89BE88] flex items-center justify-center shadow-inner">
+                  <UserPlus className="w-8 h-8" />
+                </div>
+                <h3 className="text-xl font-extrabold text-[#37384F]">
+                  No Patient Profile Found
+                </h3>
+                <p className="text-xs text-[#9AA5B5] leading-relaxed">
+                  Patient data has been deleted or has not been created yet. Please set up a profile to access the patient orientation dashboard.
+                </p>
+                <button
+                  onClick={() => setIsAddPatientModalOpen(true)}
+                  className="px-6 py-3 rounded-2xl bg-[#89BE88] hover:bg-[#7FAF7E] text-white font-extrabold text-xs shadow-md transition"
+                >
+                  Add New Patient Profile
+                </button>
+              </div>
             ) : (
-              /* Patient Mode View */
+              /* Patient Mode View with Active Patient */
               <>
                 {activeTab === 'today' && (
                   <OrientationBoard
@@ -667,6 +761,33 @@ function App() {
           }
         }}
       />
+
+      {/* Add New Patient Multi-Window Modal */}
+      <AddNewPatientModal
+        isOpen={isAddPatientModalOpen}
+        onClose={() => setIsAddPatientModalOpen(false)}
+        onPatientCreated={async () => {
+          await loadAllData();
+          localStorage.setItem('memento_entered', 'true');
+          setIsWelcomeScreenActive(false);
+          setMode('patient');
+          setActiveTab('today');
+        }}
+      />
+
+      {/* Enter Memento Welcome / Logout Screen */}
+      {isWelcomeScreenActive && (
+        <WelcomeScreen
+          patientProfile={orientation}
+          hasPatient={hasPatient}
+          onEnterMemento={handleEnterMemento}
+          onOpenAddPatient={() => setIsAddPatientModalOpen(true)}
+          onRequestCaregiverAccess={() => {
+            setIsWelcomeScreenActive(false);
+            handleRequestCaregiverAccess();
+          }}
+        />
+      )}
     </div>
   );
 }

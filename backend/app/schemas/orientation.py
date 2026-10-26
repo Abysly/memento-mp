@@ -17,7 +17,7 @@ class RoutineUpdate(BaseModel):
 
 class PatientProfileBase(BaseModel):
     full_name: str
-    preferred_name: str
+    preferred_name: Optional[str] = None
     gender: Optional[str] = None
     date_of_birth: Optional[str] = None
     age: Optional[int] = None

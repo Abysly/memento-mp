@@ -117,15 +117,17 @@ def get_profiles(db: Session = Depends(get_db)):
 
 @router.post("/profiles", response_model=PatientProfileResponse)
 def create_profile(profile_in: PatientProfileCreate, db: Session = Depends(get_db)):
-    if profile_in.is_active:
-        db.query(PatientProfile).update({PatientProfile.is_active: False})
-        db.commit()
+    # Clear any previous profiles to enforce single patient paradigm
+    db.query(PatientProfile).delete()
+    db.commit()
 
     computed_age = profile_in.age if profile_in.age is not None else calculate_age_from_dob(profile_in.date_of_birth)
+    preferred_name = profile_in.preferred_name or (profile_in.full_name.split()[0] if profile_in.full_name else "Friend")
 
     profile = PatientProfile(
+        id=1,
         full_name=profile_in.full_name,
-        preferred_name=profile_in.preferred_name,
+        preferred_name=preferred_name,
         gender=profile_in.gender,
         date_of_birth=profile_in.date_of_birth,
         age=computed_age,
@@ -136,11 +138,22 @@ def create_profile(profile_in: PatientProfileCreate, db: Session = Depends(get_d
         emergency_contact_relation=profile_in.emergency_contact_relation,
         caregiver_note=profile_in.caregiver_note,
         avatar_url=profile_in.avatar_url,
-        diagnosis_stage=profile_in.diagnosis_stage,
-        is_active=profile_in.is_active if profile_in.is_active is not None else False,
+        diagnosis_stage=profile_in.diagnosis_stage or "Cognitive Support",
+        is_active=True,
         enabled_features=profile_in.enabled_features or '{"today":true,"memories":true,"people":true,"journey":true,"scanner":true,"companion":true,"games":true,"addMemory":true,"voice":true,"reassurance":true}'
     )
     db.add(profile)
+
+    # If no routines exist, add gentle starter routines
+    if db.query(DailyRoutine).count() == 0:
+        default_routines = [
+            DailyRoutine(title="Morning Breakfast & Vitamin Care", time_str="09:00 AM", order=1, is_enabled=True, category="meal"),
+            DailyRoutine(title="Afternoon Gentle Walk & Tea", time_str="02:30 PM", order=2, is_enabled=True, category="exercise"),
+            DailyRoutine(title="Evening Family Memories & Relaxation", time_str="07:00 PM", order=3, is_enabled=True, category="social"),
+        ]
+        for r in default_routines:
+            db.add(r)
+
     db.commit()
     db.refresh(profile)
     return profile
@@ -280,64 +293,11 @@ def reset_patient_data(req: Optional[ResetDataRequest] = None, db: Session = Dep
     db.query(QuizQuestion).delete()
     db.query(QuizSession).delete()
 
-    # 2. Reset or re-create single primary patient profile (id: 1)
-    db.query(PatientProfile).filter(PatientProfile.id != 1).delete()
-    profile = db.query(PatientProfile).filter(PatientProfile.id == 1).first()
-    if not profile:
-        profile = db.query(PatientProfile).first()
-
-    default_features = '{"today":true,"memories":true,"people":true,"journey":true,"scanner":true,"companion":true,"games":true,"addMemory":true,"voice":true,"reassurance":true}'
-
-    if profile:
-        profile.id = 1
-        profile.full_name = "Eleanor Vance"
-        profile.preferred_name = "Eleanor"
-        profile.gender = "Female"
-        profile.date_of_birth = "1948-04-12"
-        profile.age = 76
-        profile.avatar_url = "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80"
-        profile.home_address = "Rosewood Cottage, Room 14B"
-        profile.room_details = "Corner room overlooking the garden"
-        profile.emergency_contact_name = "Sarah Vance"
-        profile.emergency_contact_phone = "(555) 234-5678"
-        profile.emergency_contact_relation = "Daughter"
-        profile.caregiver_note = "You are safe, loved, and at home with family."
-        profile.diagnosis_stage = "Mild Cognitive Support"
-        profile.is_active = True
-        profile.enabled_features = default_features
-    else:
-        profile = PatientProfile(
-            id=1,
-            full_name="Eleanor Vance",
-            preferred_name="Eleanor",
-            gender="Female",
-            date_of_birth="1948-04-12",
-            age=76,
-            avatar_url="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80",
-            home_address="Rosewood Cottage, Room 14B",
-            room_details="Corner room overlooking the garden",
-            emergency_contact_name="Sarah Vance",
-            emergency_contact_phone="(555) 234-5678",
-            emergency_contact_relation="Daughter",
-            caregiver_note="You are safe, loved, and at home with family.",
-            diagnosis_stage="Mild Cognitive Support",
-            is_active=True,
-            enabled_features=default_features,
-        )
-        db.add(profile)
-
-    # 3. Add default gentle routines for orientation
-    default_routines = [
-        DailyRoutine(title="Morning Garden Walk", time_str="09:00 AM", order=1, is_enabled=True, category="exercise"),
-        DailyRoutine(title="Afternoon Herbal Tea", time_str="03:00 PM", order=2, is_enabled=True, category="meal"),
-        DailyRoutine(title="Evening Family Memories", time_str="07:00 PM", order=3, is_enabled=True, category="social"),
-    ]
-    for r in default_routines:
-        db.add(r)
-
+    # 2. Completely delete all patient profiles (No Eleanor Vance or placeholder profile)
+    db.query(PatientProfile).delete()
     db.commit()
 
-    # 4. Safely clean uploaded static files
+    # 3. Safely clean uploaded static files
     try:
         if UPLOAD_AVATARS_DIR.exists():
             for f in UPLOAD_AVATARS_DIR.iterdir():
@@ -351,7 +311,7 @@ def reset_patient_data(req: Optional[ResetDataRequest] = None, db: Session = Dep
 
     return {
         "success": True,
-        "message": "All patient memories, loved ones, routines, and records have been cleared. Primary profile re-initialized.",
+        "message": "All patient data, profile records, memories, and photos have been permanently deleted.",
     }
 
 

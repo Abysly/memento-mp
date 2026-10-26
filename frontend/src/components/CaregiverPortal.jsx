@@ -39,8 +39,9 @@ export default function CaregiverPortal({
   onDataChanged,
   onSwitchToPatientView,
   onOpenProfileSettings,
+  onOpenAddPatient,
 }) {
-  const patientName = orientation?.preferred_name || 'Patient';
+  const patientName = orientation?.preferred_name || orientation?.patient_name || (orientation?.id ? 'Patient' : 'No Patient Selected');
   const [activeSubTab, setActiveSubTab] = useState('upload'); // 'upload', 'manage', 'people', 'medications'
 
   // Form states for memory upload
@@ -267,22 +268,36 @@ export default function CaregiverPortal({
             <span>Caregiver & Family Portal</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-extrabold text-[#37384F] tracking-tight">
-            Managing {patientName}'s Memory Vault
+            {orientation?.id ? `Managing ${patientName}'s Memory Vault` : 'Caregiver Workspace (No Active Patient)'}
           </h2>
           <p className="text-xs text-[#9AA5B5] mt-0.5 max-w-xl">
-            Upload family photos, verify face tags, draft comforting stories, and customize {patientName}'s cognitive features.
+            {orientation?.id
+              ? `Upload family photos, verify face tags, draft comforting stories, and customize ${patientName}'s cognitive features.`
+              : 'All patient data has been deleted. Create a new patient profile or set up routines and family memories.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
-          {onOpenProfileSettings && (
-            <button
-              onClick={onOpenProfileSettings}
-              className="px-3.5 py-2 rounded-xl bg-[#F7F7F5] hover:bg-white border border-[#EAEAEC] text-[#37384F] font-bold text-xs shadow-xs transition flex items-center gap-1.5"
-            >
-              <Settings className="w-3.5 h-3.5 text-[#89BE88]" />
-              <span>Edit Patient Profile</span>
-            </button>
+          {orientation?.id ? (
+            onOpenProfileSettings && (
+              <button
+                onClick={onOpenProfileSettings}
+                className="px-3.5 py-2 rounded-xl bg-[#F7F7F5] hover:bg-white border border-[#EAEAEC] text-[#37384F] font-bold text-xs shadow-xs transition flex items-center gap-1.5"
+              >
+                <Settings className="w-3.5 h-3.5 text-[#89BE88]" />
+                <span>Edit Patient Profile</span>
+              </button>
+            )
+          ) : (
+            onOpenAddPatient && (
+              <button
+                onClick={onOpenAddPatient}
+                className="px-3.5 py-2 rounded-xl bg-[#89BE88] hover:bg-[#7FAF7E] text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>Add Patient Profile</span>
+              </button>
+            )
           )}
 
           {/* Delete / Reset All Patient Data Button */}

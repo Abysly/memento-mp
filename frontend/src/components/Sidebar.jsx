@@ -13,6 +13,7 @@ import {
   HeartHandshake,
   UserCheck,
   Sparkles,
+  LogOut,
 } from 'lucide-react';
 import { formatImageUrl } from '../services/api';
 
@@ -25,6 +26,9 @@ export default function Sidebar({
   onOpenGrounding,
   onOpenAddModal,
   onOpenProfileSettings,
+  onOpenAddPatient,
+  onLeaveMemento,
+  hasPatient = true,
   patientName = null,
   patientAvatar = 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80',
   enabledFeatures = {},
@@ -174,7 +178,12 @@ export default function Sidebar({
                 setMode('caregiver');
               }
             } else {
-              setMode('patient');
+              // From Caregiver to Patient view: block if patient is deleted
+              if (!hasPatient) {
+                if (onOpenAddPatient) onOpenAddPatient();
+              } else {
+                setMode('patient');
+              }
             }
           }}
           className={`p-2 rounded-xl transition-all relative group ${
@@ -191,9 +200,28 @@ export default function Sidebar({
           </span>
         </button>
 
+        {/* Leave Memento (Logout) Button */}
+        {onLeaveMemento && (
+          <button
+            onClick={onLeaveMemento}
+            className="p-2 rounded-xl text-white/85 hover:text-white hover:bg-white/20 transition-all relative group"
+            title="Leave Memento (Logout)"
+            aria-label="Leave Memento"
+          >
+            <LogOut className="w-5 h-5" />
+            <span className="absolute left-16 px-2.5 py-1 rounded-lg bg-[#37384F] text-white text-xs font-semibold whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity shadow-md z-50">
+              Leave Memento
+            </span>
+          </button>
+        )}
+
         {/* Patient Profile Avatar Circle */}
         <button
           onClick={() => {
+            if (!hasPatient) {
+              if (onOpenAddPatient) onOpenAddPatient();
+              return;
+            }
             if (mode === 'patient') {
               if (onRequestCaregiverAccess) {
                 onRequestCaregiverAccess(() => onOpenProfileSettings && onOpenProfileSettings());
@@ -204,17 +232,23 @@ export default function Sidebar({
               onOpenProfileSettings && onOpenProfileSettings();
             }
           }}
-          className="w-10 h-10 rounded-full border-2 border-white/80 overflow-hidden hover:scale-105 hover:border-white transition-all duration-200 shadow-sm relative group focus:outline-none focus:ring-2 focus:ring-white"
-          title={`Profile Settings (${patientName || 'Patient'})`}
+          className="w-10 h-10 rounded-full border-2 border-white/80 overflow-hidden hover:scale-105 hover:border-white transition-all duration-200 shadow-sm relative group focus:outline-none focus:ring-2 focus:ring-white bg-white/20 flex items-center justify-center text-white"
+          title={hasPatient ? `Profile Settings (${patientName || 'Patient'})` : 'Set Up Patient Profile'}
           aria-label="Open Profile Settings"
         >
-          <img
-            src={formatImageUrl(patientAvatar)}
-            alt={patientName || 'Profile'}
-            className="w-full h-full object-cover"
-          />
+          {patientAvatar ? (
+            <img
+              src={formatImageUrl(patientAvatar)}
+              alt={patientName || 'Profile'}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <span className="text-xs font-bold text-white uppercase">
+              {patientName ? patientName.slice(0, 1) : '+'}
+            </span>
+          )}
           <span className="absolute left-16 px-2.5 py-1 rounded-lg bg-[#37384F] text-white text-xs font-semibold whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity shadow-md z-50">
-            Profile Settings
+            {hasPatient ? 'Profile Settings' : 'Add New Patient'}
           </span>
         </button>
       </div>
