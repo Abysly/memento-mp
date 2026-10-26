@@ -12,7 +12,7 @@ from app.core.database import engine, Base, SessionLocal
 import app.models # Register all SQLAlchemy models
 from app.seed_data import seed_database
 from app.services.face_service import face_service
-from app.api.v1.endpoints import memories, people, faces, orientation, companion, locations, medications, calendar, quiz, recognition
+from app.api.v1.endpoints import memories, people, faces, orientation, companion, locations, medications, calendar, quiz, recognition, mood_checkins, photos
 
 def run_migrations():
     """Ensures newly added columns are present in existing SQLite tables."""
@@ -35,6 +35,10 @@ def run_migrations():
                 cursor.execute("ALTER TABLE people ADD COLUMN date_of_birth VARCHAR(50)")
             if existing_cols and "age" not in existing_cols:
                 cursor.execute("ALTER TABLE people ADD COLUMN age INTEGER")
+            if existing_cols and "recognition_person_id" not in existing_cols:
+                cursor.execute("ALTER TABLE people ADD COLUMN recognition_person_id VARCHAR(100)")
+            if existing_cols:
+                cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_people_recognition_person_id ON people (recognition_person_id)")
 
             # Migrate patient_profile columns
             cursor.execute("PRAGMA table_info(patient_profile)")
@@ -181,6 +185,8 @@ app.include_router(medications.router, prefix="/api/v1")
 app.include_router(calendar.router, prefix="/api/v1")
 app.include_router(quiz.router, prefix="/api/v1")
 app.include_router(recognition.router, prefix="/api/v1")
+app.include_router(mood_checkins.router, prefix="/api/v1")
+app.include_router(photos.router, prefix="/api/v1")
 
 @app.get("/")
 def read_root():

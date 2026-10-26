@@ -17,13 +17,16 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
-from fastapi.responses import Response
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, Response
+from sqlalchemy.orm import Session
 from PIL import Image
 
-from app.services.memento_recognition import SUPPORTED_EXTENSIONS, UPLOADS_DIR
+from app.services.memento_recognition import SUPPORTED_EXTENSIONS, UPLOADS_DIR, load_store, save_store
 from app.services.recognition_engine import get_engine
 from app.services.face_detector import assert_face_detected
+from app.core.database import get_db
+from app.models.person import Person
 
 logger = logging.getLogger(__name__)
 
@@ -207,12 +210,49 @@ def list_known_people():
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
+@router.delete("/store")
+def reset_recognition_store(db: Session = Depends(get_db)):
+    """Clear face identities and scanned-photo history, preserving loved-one profiles."""
+    store = load_store()
+    faces_cleared = len(store.get("processed_faces", []))
+    identities_cleared = len(store.get("people", []))
+    linked_ids = [person.get("id") for person in store.get("people", []) if person.get("id")]
+    linked_profiles = db.query(Person).filter(Person.recognition_person_id.in_(linked_ids)).all() if linked_ids else []
+    for profile in linked_profiles:
+        profile.recognition_person_id = None
+        if (profile.photo_url or "").startswith("/api/v1/recognition/images/"):
+            profile.photo_url = None
+    store["processed_faces"] = []
+    store["pending_clusters"] = []
+    store["people"] = []
+    save_store(store)
+    db.commit()
+
+    photos_deleted = 0
+    if UPLOADS_DIR.exists():
+        for path in UPLOADS_DIR.iterdir():
+            if path.is_file() and path.suffix.lower() in SUPPORTED_EXTENSIONS:
+                try:
+                    path.unlink()
+                    photos_deleted += 1
+                except OSError as exc:
+                    logger.warning("Could not delete scanned photo %s: %s", path.name, exc)
+
+    return {
+        "status": "reset",
+        "photos_deleted": photos_deleted,
+        "faces_cleared": faces_cleared,
+        "identities_cleared": identities_cleared,
+        "loved_one_profiles_preserved": True,
+    }
+
+
 # ─────────────────────────────────────────────
 # Confirm / assign identity actions
 # ─────────────────────────────────────────────
 
 @router.post("/faces/{face_id}/confirm-match")
-def confirm_match(face_id: str, person_id: str = Form(...)):
+def confirm_match(face_id: str, person_id: str = Form(...), db: Session = Depends(get_db)):
     """
     Confirm a suggested identity for a face after caregiver review.
     Never called automatically — requires explicit caregiver action.
@@ -227,6 +267,7 @@ def confirm_match(face_id: str, person_id: str = Form(...)):
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
+    _link_recognition_person_to_loved_one(engine, person_id, db)
     return {"status": "confirmed", "face_id": face_id, "person_id": person_id}
 
 
@@ -235,14 +276,24 @@ def confirm_unknown(
     face_id: str,
     name: str = Form(...),
     relationship: str = Form(""),
+    loved_one_id: int | None = Form(None),
+    create_loved_one: bool = Form(False),
+    db: Session = Depends(get_db),
 ):
     """
     Name an unknown face, creating a new person record if needed.
     Requires explicit caregiver input.
     """
     engine = _engine_or_503()
+    loved_one = db.query(Person).filter(Person.id == loved_one_id).first() if loved_one_id else None
+    if loved_one_id and not loved_one:
+        raise HTTPException(status_code=404, detail="Loved one not found.")
+    canonical_name = loved_one.name if loved_one else name
+    canonical_relationship = loved_one.relationship if loved_one else relationship
+    if create_loved_one and not loved_one and len(_loved_ones_by_name(db, canonical_name)) > 1:
+        raise HTTPException(status_code=409, detail="More than one loved one has this name. Select the correct loved one to link this face.")
     try:
-        person_id = engine.confirm_unknown_face(face_id, name, relationship)
+        person_id = engine.confirm_unknown_face(face_id, canonical_name, canonical_relationship)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -250,7 +301,65 @@ def confirm_unknown(
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
-    return {"status": "confirmed", "face_id": face_id, "person_id": person_id, "name": name}
+    if loved_one:
+        loved_one.recognition_person_id = person_id
+        db.commit()
+    else:
+        match = _find_loved_one_by_name(db, canonical_name)
+        if match:
+            match.recognition_person_id = person_id
+            db.commit()
+        elif create_loved_one:
+            store = load_store()
+            confirmed_face = next((item for item in store.get("processed_faces", []) if item.get("id") == face_id), None)
+            filename = Path(confirmed_face.get("image_path", "")).name if confirmed_face else ""
+            person = Person(
+                name=canonical_name.strip(),
+                relationship=canonical_relationship.strip() or "Loved one",
+                family_role="family",
+                generation=1,
+                photo_url=f"/api/v1/recognition/images/{filename}" if filename else None,
+                recognition_person_id=person_id,
+            )
+            db.add(person)
+            db.commit()
+    return {"status": "confirmed", "face_id": face_id, "person_id": person_id, "name": canonical_name}
+
+
+def _find_loved_one_by_name(db: Session, name: str):
+    matches = _loved_ones_by_name(db, name)
+    return matches[0] if len(matches) == 1 else None
+
+
+def _loved_ones_by_name(db: Session, name: str):
+    normalized = " ".join((name or "").split()).casefold()
+    if not normalized:
+        return []
+    matches = db.query(Person).all()
+    return [p for p in matches if " ".join((p.name or "").split()).casefold() == normalized]
+
+
+def _link_recognition_person_to_loved_one(engine, person_id: str, db: Session | None = None):
+    """Attach an existing scanner identity to a unique same-name loved one."""
+    if db is None:
+        return
+    identity = next((p for p in engine.list_people() if p.get("id") == person_id), None)
+    if identity:
+        loved_one = _find_loved_one_by_name(db, identity.get("name", ""))
+        if loved_one:
+            loved_one.recognition_person_id = person_id
+            db.commit()
+
+
+@router.get("/images/{filename}")
+def get_processed_image(filename: str):
+    safe_name = Path(filename).name
+    if safe_name != filename or Path(safe_name).suffix.lower() not in SUPPORTED_EXTENSIONS:
+        raise HTTPException(status_code=404, detail="Image not found.")
+    image_path = (UPLOADS_DIR / safe_name).resolve()
+    if image_path.parent != UPLOADS_DIR.resolve() or not image_path.is_file():
+        raise HTTPException(status_code=404, detail="Image not found.")
+    return FileResponse(image_path)
 
 
 @router.post("/faces/{face_id}/confirm-patient")

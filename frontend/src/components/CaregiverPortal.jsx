@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import CoordinatePicker from './CoordinatePicker';
 import {
   Upload,
@@ -30,6 +30,7 @@ import {
   resetPatientData,
 } from '../services/api';
 import CaregiverMedicationTab from './CaregiverMedicationTab';
+import CaregiverMoodHistory from './CaregiverMoodHistory';
 import RoutineCalendar from './RoutineCalendar';
 import { calculateAgeFromDob } from './ProfileSettingsModal';
 import CaregiverPinSettingsModal from './CaregiverPinSettingsModal';
@@ -43,10 +44,15 @@ export default function CaregiverPortal({
   onOpenProfileSettings,
   onOpenAddPatient,
   onOpenLocation,
+  medicationHistoryRequest = 0,
 }) {
   const patientName = orientation?.preferred_name || orientation?.patient_name || (orientation?.id ? 'Patient' : 'No Patient Selected');
-  const [activeSubTab, setActiveSubTab] = useState('upload'); // 'upload', 'manage', 'people', 'medications'
+  const [activeSubTab, setActiveSubTab] = useState('upload'); // 'upload', 'manage', 'people', 'medications', 'mood'
   const [isPinSettingsOpen, setIsPinSettingsOpen] = useState(false);
+
+  useEffect(() => {
+    if (medicationHistoryRequest > 0) setActiveSubTab('medications');
+  }, [medicationHistoryRequest]);
 
   // Form states for memory upload
   const [title, setTitle] = useState('');
@@ -418,6 +424,17 @@ export default function CaregiverPortal({
         >
           <AlertCircle className="w-3.5 h-3.5" />
           <span>Medications</span>
+        </button>
+        <button
+          onClick={() => setActiveSubTab('mood')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
+            activeSubTab === 'mood'
+              ? 'bg-[#89BE88] text-white shadow-xs'
+              : 'text-[#37384F] hover:bg-[#F7F7F5]'
+          }`}
+        >
+          <Heart className="w-3.5 h-3.5" />
+          <span>Mood Check-ins</span>
         </button>
         <button
           onClick={() => setActiveSubTab('calendar')}
@@ -904,6 +921,10 @@ export default function CaregiverPortal({
           patientName={patientName}
           onDataChanged={onDataChanged}
         />
+      )}
+
+      {activeSubTab === 'mood' && (
+        <CaregiverMoodHistory patientName={patientName} />
       )}
 
       {/* Tab 5: Routines & Calendar */}

@@ -14,6 +14,7 @@ from app.schemas.person import (
     FamilyTreeNode,
     FamilyTreeEdge,
 )
+from app.services.memento_recognition import UPLOADS_DIR, load_store
 
 router = APIRouter(prefix="/people", tags=["people"])
 
@@ -201,6 +202,44 @@ def get_person(person_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Person not found")
     return person
 
+
+@router.get("/{person_id}/recognized-photos")
+def get_recognized_photos(person_id: int, db: Session = Depends(get_db)):
+    """Return unique uploaded photos where this loved one was confirmed."""
+    person = db.query(Person).filter(Person.id == person_id).first()
+    if not person:
+        raise HTTPException(status_code=404, detail="Person not found")
+
+    store = load_store()
+    recognition_id = person.recognition_person_id
+    if not recognition_id:
+        normalized = " ".join((person.name or "").split()).casefold()
+        candidates = [
+            item for item in store.get("people", [])
+            if " ".join((item.get("name") or "").split()).casefold() == normalized
+        ]
+        if len(candidates) == 1:
+            recognition_id = candidates[0]["id"]
+            person.recognition_person_id = recognition_id
+            db.commit()
+
+    if not recognition_id:
+        return {"photos": []}
+
+    photos = {}
+    for face in store.get("processed_faces", []):
+        if face.get("confirmed_person_id") != recognition_id:
+            continue
+        filename = os.path.basename(face.get("image_path", ""))
+        image_path = (UPLOADS_DIR / filename).resolve()
+        if filename and image_path.parent == UPLOADS_DIR.resolve() and image_path.is_file():
+            photos[filename] = {
+                "filename": filename,
+                "url": f"/api/v1/recognition/images/{filename}",
+                "face_id": face.get("id"),
+            }
+    return {"photos": list(photos.values())}
+
 @router.post("/", response_model=PersonResponse)
 def create_person(person_in: PersonCreate, db: Session = Depends(get_db)):
     from app.api.v1.endpoints.orientation import calculate_age_from_dob
@@ -222,6 +261,18 @@ def create_person(person_in: PersonCreate, db: Session = Depends(get_db)):
         generation=person_in.generation or 1
     )
     db.add(person)
+    db.commit()
+    db.refresh(person)
+    return person
+
+
+@router.put("/{person_id}", response_model=PersonResponse)
+def update_person(person_id: int, person_in: PersonCreate, db: Session = Depends(get_db)):
+    person = db.query(Person).filter(Person.id == person_id).first()
+    if not person:
+        raise HTTPException(status_code=404, detail="Person not found")
+    for field, value in person_in.model_dump(exclude={"id", "created_at"}).items():
+        setattr(person, field, value)
     db.commit()
     db.refresh(person)
     return person

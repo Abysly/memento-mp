@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from datetime import datetime
-from typing import List
+from datetime import datetime, timedelta
+from typing import List, Optional
 
 from app.core.database import get_db
 from app.models.medication import Medication, MedicationLog
@@ -12,6 +12,7 @@ from app.schemas.medication import (
     TodayMedicationItem,
     TodayMedicationsResponse,
     MedicationTakeResponse,
+    MedicationHistoryItem,
 )
 
 router = APIRouter(prefix="/medications", tags=["medications"])
@@ -19,13 +20,21 @@ router = APIRouter(prefix="/medications", tags=["medications"])
 def get_today_str() -> str:
     return datetime.utcnow().strftime("%Y-%m-%d")
 
+def normalize_date_str(value: Optional[str]) -> str:
+    if not value:
+        return get_today_str()
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").strftime("%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Date must use YYYY-MM-DD format")
+
 @router.get("/today", response_model=TodayMedicationsResponse)
-def get_today_medications(db: Session = Depends(get_db)):
+def get_today_medications(date_str: Optional[str] = Query(None), db: Session = Depends(get_db)):
     """
     Returns all scheduled medications for today with live adherence tracking and taken status.
     Designed to reassure patients and remove anxiety about whether pills have been taken.
     """
-    today_str = get_today_str()
+    today_str = normalize_date_str(date_str)
     medications = (
         db.query(Medication)
         .filter(Medication.is_active == True)
@@ -38,17 +47,18 @@ def get_today_medications(db: Session = Depends(get_db)):
         .filter(MedicationLog.date_str == today_str)
         .all()
     )
-    log_map = {log.medication_id: log for log in logs if log.status == "taken"}
+    log_map = {log.medication_id: log for log in logs}
 
     items = []
     taken_count = 0
 
     for med in medications:
         log = log_map.get(med.id)
-        is_taken = log is not None
+        is_taken = log is not None and log.status == "taken"
         taken_at_display = (
-            log.taken_at.strftime("%I:%M %p").lstrip("0") if log and log.taken_at else None
+            log.taken_at.strftime("%I:%M %p").lstrip("0") if is_taken and log.taken_at else None
         )
+        logged_at_display = log.taken_at.strftime("%I:%M %p").lstrip("0") if log and log.taken_at else None
         if is_taken:
             taken_count += 1
 
@@ -67,7 +77,10 @@ def get_today_medications(db: Session = Depends(get_db)):
                 prescribed_by=med.prescribed_by,
                 is_active=med.is_active,
                 is_taken=is_taken,
+                status=log.status if log else None,
+                date_str=today_str,
                 taken_at=taken_at_display,
+                logged_at=logged_at_display,
                 logged_by=log.logged_by if log else None,
             )
         )
@@ -96,8 +109,34 @@ def get_today_medications(db: Session = Depends(get_db)):
         medications=items,
     )
 
+@router.get("/history", response_model=List[MedicationHistoryItem])
+def get_medication_history(days: int = Query(30, ge=1, le=365), db: Session = Depends(get_db)):
+    """Return confirmed taken and patient-reported missed doses for caregiver review."""
+    start_date = (datetime.utcnow().date() - timedelta(days=days - 1)).strftime("%Y-%m-%d")
+    rows = (
+        db.query(MedicationLog, Medication)
+        .join(Medication, Medication.id == MedicationLog.medication_id)
+        .filter(
+            MedicationLog.date_str >= start_date,
+            MedicationLog.status.in_(["taken", "skipped"]),
+        )
+        .order_by(MedicationLog.date_str.desc(), MedicationLog.taken_at.desc(), Medication.name.asc())
+        .all()
+    )
+    return [
+        MedicationHistoryItem(
+            medication_id=medication.id,
+            medication_name=medication.name,
+            dosage=medication.dosage,
+            date_str=log.date_str,
+            status=log.status,
+            logged_by=log.logged_by,
+        )
+        for log, medication in rows
+    ]
+
 @router.post("/{medication_id}/take", response_model=MedicationTakeResponse)
-def take_medication(medication_id: int, db: Session = Depends(get_db)):
+def take_medication(medication_id: int, date_str: Optional[str] = Query(None), db: Session = Depends(get_db)):
     """
     Records that a medication has been taken today. Returns reassuring feedback.
     """
@@ -105,7 +144,7 @@ def take_medication(medication_id: int, db: Session = Depends(get_db)):
     if not med:
         raise HTTPException(status_code=404, detail="Medication not found")
 
-    today_str = get_today_str()
+    today_str = normalize_date_str(date_str)
     log = (
         db.query(MedicationLog)
         .filter(
@@ -157,12 +196,45 @@ def take_medication(medication_id: int, db: Session = Depends(get_db)):
         total_count=total_count,
     )
 
+@router.post("/{medication_id}/miss")
+def miss_medication(medication_id: int, date_str: Optional[str] = Query(None), db: Session = Depends(get_db)):
+    """Record a patient-confirmed missed dose for the selected date."""
+    med = db.query(Medication).filter(Medication.id == medication_id).first()
+    if not med:
+        raise HTTPException(status_code=404, detail="Medication not found")
+
+    target_date = normalize_date_str(date_str)
+    now = datetime.utcnow()
+    log = (
+        db.query(MedicationLog)
+        .filter(
+            MedicationLog.medication_id == medication_id,
+            MedicationLog.date_str == target_date,
+        )
+        .first()
+    )
+    if not log:
+        log = MedicationLog(
+            medication_id=medication_id,
+            date_str=target_date,
+            status="skipped",
+            taken_at=now,
+            logged_by="patient",
+        )
+        db.add(log)
+    else:
+        log.status = "skipped"
+        log.taken_at = now
+        log.logged_by = "patient"
+    db.commit()
+    return {"status": "skipped", "medication_id": medication_id, "date_str": target_date}
+
 @router.post("/{medication_id}/undo")
-def undo_medication(medication_id: int, db: Session = Depends(get_db)):
+def undo_medication(medication_id: int, date_str: Optional[str] = Query(None), db: Session = Depends(get_db)):
     """
     Allows patient or caregiver to uncheck a medication taken accidentally.
     """
-    today_str = get_today_str()
+    today_str = normalize_date_str(date_str)
     log = (
         db.query(MedicationLog)
         .filter(

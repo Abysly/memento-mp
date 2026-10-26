@@ -17,6 +17,7 @@ from app.models.medication import Medication, MedicationLog
 from app.models.calendar import CalendarEvent, RoutineException, ScheduleReminder
 from app.models.location import Location, Geofence
 from app.models.quiz import QuizSession, QuizQuestion
+from app.models.mood_checkin import MoodCheckIn
 from app.schemas.orientation import (
     OrientationResponse,
     RoutineUpdate,
@@ -362,7 +363,7 @@ def reset_patient_data(req: Optional[ResetDataRequest] = None, db: Session = Dep
     Purge or clear records across patient tables:
     memories, people, medications, medication_logs, daily_routines,
     calendar_events, routine_exceptions, schedule_reminders,
-    locations, geofences, quiz_sessions, and uploaded static files.
+    locations, geofences, quiz_sessions, mood check-ins, and uploaded static files.
     Re-initializes PatientProfile (id=1) with clean default fields.
     """
     confirm_val = (req.confirm_text or req.confirm) if req else None
@@ -382,6 +383,7 @@ def reset_patient_data(req: Optional[ResetDataRequest] = None, db: Session = Dep
     db.query(Location).delete()
     db.query(QuizQuestion).delete()
     db.query(QuizSession).delete()
+    db.query(MoodCheckIn).delete()
 
     # 2. Completely delete all patient profiles (No Eleanor Vance or placeholder profile)
     db.query(PatientProfile).delete()

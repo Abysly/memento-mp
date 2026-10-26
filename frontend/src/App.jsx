@@ -3,6 +3,7 @@ import Sidebar from './components/Sidebar';
 import ContextualRightPanel from './components/ContextualRightPanel';
 import OrientationBoard from './components/OrientationBoard';
 import MemoryTimeline from './components/MemoryTimeline';
+import PhotoLibrary from './components/PhotoLibrary';
 import FamiliarPeople from './components/FamiliarPeople';
 import FaceScanner from './components/FaceScanner';
 import AskMemento from './components/AskMemento';
@@ -23,6 +24,7 @@ import {
   getPeople,
   getOrientation,
   getDueReminders,
+  getTodayMedications,
   dismissReminder,
 } from './services/api';
 import {
@@ -40,8 +42,27 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Bell,
+  AlertTriangle,
 } from 'lucide-react';
 import { stopSpeech } from './utils/speech';
+
+const getLocalDateString = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+function getMedicationScheduleTime(timeValue, date) {
+  const match = String(timeValue || '').trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+  if (!match) return null;
+  let hours = Number(match[1]);
+  const minutes = Number(match[2] || 0);
+  const meridiem = match[3]?.toUpperCase();
+  if (minutes > 59) return null;
+  if (meridiem) {
+    if (hours < 1 || hours > 12) return null;
+    hours = (hours % 12) + (meridiem === 'PM' ? 12 : 0);
+  } else if (hours > 23) return null;
+  const scheduled = new Date(date);
+  scheduled.setHours(hours, minutes, 0, 0);
+  return scheduled;
+}
 
 function App() {
   const [mode, setMode] = useState('patient'); // 'patient' or 'caregiver'
@@ -80,7 +101,12 @@ function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [activeReminders, setActiveReminders] = useState([]);
   const [reminderToasts, setReminderToasts] = useState([]);
+  const [unconfirmedMedicationAlerts, setUnconfirmedMedicationAlerts] = useState([]);
+  const [caregiverMedicationHistoryRequest, setCaregiverMedicationHistoryRequest] = useState(0);
   const seenReminderIds = useRef(new Set());
+  const sentMedicationNotifications = useRef(new Set());
+  const sentUnconfirmedMedicationNotifications = useRef(new Set());
+  const dismissedMedicationAlertKeys = useRef(new Set());
 
   // Initial data fetch
   useEffect(() => {
@@ -159,6 +185,83 @@ function App() {
     };
   }, []);
 
+  // Medication reminders run at the app level, so they work while another tab is open.
+  useEffect(() => {
+    let isMounted = true;
+    const checkMedicationReminders = async () => {
+      try {
+        const now = new Date();
+        const dateStr = getLocalDateString(now);
+        const result = await getTodayMedications(dateStr);
+        if (!isMounted || !Array.isArray(result?.medications)) return;
+        const overdueAlerts = result.medications.flatMap((medication) => {
+          if (medication.status === 'taken' || medication.status === 'skipped' || medication.is_taken) return [];
+          const scheduled = getMedicationScheduleTime(medication.scheduled_time, now);
+          if (!scheduled || now.getTime() - scheduled.getTime() < 30 * 60 * 1000) return [];
+          const key = `${dateStr}:${medication.id}`;
+          return [{ key, medication, dateStr }];
+        });
+        const overdueKeys = new Set(overdueAlerts.map((alert) => alert.key));
+        dismissedMedicationAlertKeys.current.forEach((key) => {
+          if (!overdueKeys.has(key)) dismissedMedicationAlertKeys.current.delete(key);
+        });
+        setUnconfirmedMedicationAlerts(overdueAlerts.filter((alert) => !dismissedMedicationAlertKeys.current.has(alert.key)));
+        result.medications.forEach((medication) => {
+          if (medication.status === 'taken' || medication.status === 'skipped' || medication.is_taken) return;
+          const scheduled = getMedicationScheduleTime(medication.scheduled_time, now);
+          if (!scheduled) return;
+          const minutesUntil = (scheduled.getTime() - now.getTime()) / 60000;
+          const notificationKey = `${dateStr}:${medication.id}`;
+          if (minutesUntil <= -30 && !sentUnconfirmedMedicationNotifications.current.has(notificationKey)) {
+            sentUnconfirmedMedicationNotifications.current.add(notificationKey);
+            if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+              const notification = new Notification('Caregiver alert: dose unconfirmed', {
+                body: `${medication.name} was scheduled for ${medication.scheduled_time} and is still unconfirmed.`,
+                tag: `memento-unconfirmed-medication-${notificationKey}`,
+              });
+              notification.onclick = () => {
+                window.focus();
+                setMode('caregiver');
+                setActiveTab('today');
+                setCaregiverMedicationHistoryRequest((request) => request + 1);
+              };
+            }
+          }
+          if (minutesUntil > 0 && minutesUntil <= 5 && !sentMedicationNotifications.current.has(notificationKey)) {
+            sentMedicationNotifications.current.add(notificationKey);
+            setReminderToasts((previous) => [
+              ...previous,
+              {
+                id: `medication:${notificationKey}`,
+                title: medication.name,
+                scheduled_time: medication.scheduled_time,
+                description: 'Your medication is due in five minutes.',
+                reminderKind: 'medication',
+                expiresAt: Date.now() + 30_000,
+              },
+            ]);
+            if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+              const notification = new Notification('Medication reminder', {
+                body: `${medication.name} is scheduled for ${medication.scheduled_time}.`,
+                tag: `memento-medication-${notificationKey}`,
+              });
+              notification.onclick = () => window.focus();
+            }
+          }
+        });
+      } catch (err) {
+        // A reminder check should not interrupt the rest of the app.
+      }
+    };
+
+    checkMedicationReminders();
+    const interval = setInterval(checkMedicationReminders, 30_000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, []);
+
   const handleDismissReminder = async (remId) => {
     try {
       await dismissReminder(remId);
@@ -176,6 +279,7 @@ function App() {
         'today',
         'calendar',
         'memories',
+        'photos',
         'people',
         'journey',
         'scanner',
@@ -225,7 +329,7 @@ function App() {
 
   // Page Title mapping
   const getPageTitle = () => {
-    if (mode === 'caregiver') return 'Caregiver Portal';
+    if (mode === 'caregiver' && activeTab !== 'photos') return 'Caregiver Portal';
     switch (activeTab) {
       case 'today':
         return 'Dashboard';
@@ -233,6 +337,8 @@ function App() {
         return 'Routines & Calendar';
       case 'memories':
         return 'Past Memories';
+      case 'photos':
+        return 'Photos';
       case 'people':
         return "Who's Who";
       case 'journey':
@@ -292,14 +398,13 @@ function App() {
       className="w-full h-full h-screen h-[100dvh] min-h-screen m-0 p-0 rounded-none bg-[#F7F7F5] text-[#37384F] overflow-hidden flex flex-col lg:flex-row relative transition-all duration-200"
     >
       {/* Area 1: Narrow, full-height sage-green navigation sidebar on the left */}
-      <div className="hidden lg:block h-full shrink-0">
+      <div className="hidden lg:block relative z-40 h-full w-20 md:w-[84px] shrink-0">
           <Sidebar
             activeTab={activeTab}
             setActiveTab={setActiveTab}
             mode={mode}
             setMode={setMode}
             onRequestCaregiverAccess={handleRequestCaregiverAccess}
-            onOpenGrounding={() => setIsGroundingOpen(true)}
             onOpenAddModal={mode === 'caregiver' ? () => setIsAddModalOpen(true) : null}
             onOpenProfileSettings={() => setIsProfileSettingsOpen(true)}
             onOpenAddPatient={() => setIsAddPatientModalOpen(true)}
@@ -407,6 +512,17 @@ function App() {
               }`}
             >
               Who's Who
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('photos');
+                setIsMobileMenuOpen(false);
+              }}
+              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+                activeTab === 'photos' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
+              }`}
+            >
+              Photos
             </button>
             <button
               onClick={() => {
@@ -545,6 +661,18 @@ function App() {
                 </button>
               )}
 
+              {enabledFeatures.reassurance !== false && (
+                <button
+                  type="button"
+                  onClick={() => setIsGroundingOpen(true)}
+                  className="rounded-xl border border-[#EAEAEC] bg-white p-2 text-[#4A7B49] transition hover:border-[#89BE88] hover:bg-[#89BE88]/10"
+                  title="Need reassurance"
+                  aria-label="Open reassurance"
+                >
+                  <HeartHandshake className="h-4 w-4 text-[#89BE88]" />
+                </button>
+              )}
+
               {/* Mode Indicator / Caregiver Access Badge */}
               {mode === 'caregiver' ? (
                 <button
@@ -618,6 +746,8 @@ function App() {
                     : 'Opening Memento Vault...'}
                 </p>
               </div>
+            ) : mode === 'caregiver' && activeTab === 'photos' ? (
+              <PhotoLibrary />
             ) : mode === 'caregiver' ? (
               /* Caregiver / Family Portal Mode */
               <CaregiverPortal
@@ -628,6 +758,7 @@ function App() {
                 onSwitchToPatientView={handleSwitchToPatientView}
                 onOpenProfileSettings={() => setIsProfileSettingsOpen(true)}
                 onOpenAddPatient={() => setIsAddPatientModalOpen(true)}
+                medicationHistoryRequest={caregiverMedicationHistoryRequest}
                 onOpenLocation={(latitude, longitude) => {
                   setMapFocusCoordinates([Number(latitude), Number(longitude)]);
                   setMode('patient');
@@ -692,9 +823,13 @@ function App() {
                     searchQuery={searchQuery}
                     setSearchQuery={setSearchQuery}
                     onOpenAddModal={enabledFeatures.addMemory !== false ? () => setIsAddModalOpen(true) : null}
+                    canPatientEditMemories={enabledFeatures.addMemory !== false}
+                    onMemoryUpdated={loadAllData}
                     voiceEnabled={voiceEnabled}
                   />
                 )}
+
+                {activeTab === 'photos' && <PhotoLibrary />}
 
                 {activeTab === 'people' && (
                   <FamiliarPeople
@@ -755,6 +890,46 @@ function App() {
 
       {/* Add Memory Modal */}
       <div className="fixed bottom-5 right-5 z-[100] w-[min(24rem,calc(100vw-2.5rem))] space-y-3" aria-live="polite" aria-atomic="false">
+        {mode === 'caregiver' && unconfirmedMedicationAlerts.length > 0 && (
+          <section role="alert" className="rounded-2xl border-2 border-rose-300 bg-white p-4 shadow-[0_8px_30px_rgba(55,56,79,0.2)] animate-fade-in">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-700">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-extrabold uppercase tracking-wide text-rose-800">Caregiver alert · dose unconfirmed</p>
+                <p className="mt-1 text-xs text-[#7B8292]">More than 30 minutes past the scheduled time:</p>
+                <div className="mt-2 space-y-1">
+                  {unconfirmedMedicationAlerts.map(({ key, medication, dateStr }) => (
+                    <p key={key} className="text-sm font-bold text-[#37384F]">{medication.name} <span className="text-xs font-medium text-[#7B8292]">· {medication.scheduled_time} · {dateStr}</span></p>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('caregiver');
+                    setActiveTab('today');
+                    setCaregiverMedicationHistoryRequest((request) => request + 1);
+                  }}
+                  className="mt-3 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-rose-700"
+                >
+                  Review medication history
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  unconfirmedMedicationAlerts.forEach(({ key }) => dismissedMedicationAlertKeys.current.add(key));
+                  setUnconfirmedMedicationAlerts([]);
+                }}
+                className="rounded-full p-1 text-[#9AA5B5] hover:bg-[#F7F7F5] hover:text-[#37384F]"
+                aria-label="Close caregiver medication alert"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            </div>
+          </section>
+        )}
         {reminderToasts.map((reminder) => (
           <div key={reminder.id} role="status" className="rounded-2xl border border-[#DCEBDD] bg-white p-4 shadow-[0_8px_30px_rgba(55,56,79,0.16)] animate-fade-in">
             <div className="flex items-start gap-3">
@@ -762,7 +937,7 @@ function App() {
                 <Bell className="h-4 w-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold uppercase tracking-wide text-[#4A7B49]">Schedule reminder</p>
+                <p className="text-xs font-bold uppercase tracking-wide text-[#4A7B49]">{reminder.reminderKind === 'medication' ? 'Medication reminder' : 'Schedule reminder'}</p>
                 <p className="mt-1 text-sm font-bold text-[#37384F]">{reminder.title}</p>
                 {reminder.scheduled_time && <p className="mt-0.5 text-xs font-semibold text-[#6AA869]">{reminder.scheduled_time}</p>}
                 {reminder.description && <p className="mt-1 text-xs text-[#7B8292]">{reminder.description}</p>}

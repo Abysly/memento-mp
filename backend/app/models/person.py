@@ -20,3 +20,4 @@ class Person(Base):
     related_to = Column(String(100), nullable=True)   # Name of family member they branch from
     generation = Column(Integer, default=1)           # 0=Patient, 1=Immediate, 2=Extended
     created_at = Column(DateTime, default=datetime.utcnow)
+    recognition_person_id = Column(String(100), nullable=True, unique=True)

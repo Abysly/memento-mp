@@ -24,6 +24,7 @@ import {
   Stethoscope,
   Smile,
   Compass,
+  Pencil,
 } from 'lucide-react';
 import { formatImageUrl } from '../services/api';
 import { speakText, stopSpeech } from '../utils/speech';
@@ -329,6 +330,7 @@ export default function FamilyTreeGraph({
   treeData,
   patientProfile,
   onFilterMemoriesByPerson,
+  onEditPerson,
   voiceEnabled = true,
 }) {
   const [selectedPerson, setSelectedPerson] = useState(null);
@@ -685,6 +687,20 @@ export default function FamilyTreeGraph({
               </button>
 
               <div className="flex items-center gap-2">
+                {onEditPerson && !selectedPerson.is_patient && (
+                  <button
+                    onClick={() => {
+                      stopSpeech();
+                      setIsSpeaking(false);
+                      onEditPerson(selectedPerson);
+                      setSelectedPerson(null);
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs transition flex items-center gap-1.5"
+                  >
+                    <Pencil className="w-4 h-4" />
+                    <span>Edit</span>
+                  </button>
+                )}
                 {onFilterMemoriesByPerson && !selectedPerson.is_patient && (
                   <button
                     onClick={() => {

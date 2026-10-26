@@ -11,8 +11,12 @@ import {
   LayoutGrid,
   Plus,
   X,
+  Images,
+  Loader2,
+  Upload,
+  Pencil,
 } from 'lucide-react';
-import { createPerson, formatImageUrl, getFamilyTree } from '../services/api';
+import { createPerson, formatImageUrl, getFamilyTree, getRecognizedPersonPhotos, updatePerson, uploadPersonPhoto } from '../services/api';
 import { speakText, stopSpeech } from '../utils/speech';
 import FamilyTreeGraph from './FamilyTreeGraph';
 
@@ -26,8 +30,36 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
   const [newPersonName, setNewPersonName] = useState('');
   const [newPersonRelationship, setNewPersonRelationship] = useState('');
   const [newPersonBio, setNewPersonBio] = useState('');
+  const [newPersonPhoto, setNewPersonPhoto] = useState(null);
+  const [newPersonPhotoPreview, setNewPersonPhotoPreview] = useState('');
+  const [editingPerson, setEditingPerson] = useState(null);
   const [isSavingPerson, setIsSavingPerson] = useState(false);
   const [personFormError, setPersonFormError] = useState('');
+  const [galleryPerson, setGalleryPerson] = useState(null);
+  const [recognizedPhotos, setRecognizedPhotos] = useState([]);
+  const [galleryLoading, setGalleryLoading] = useState(false);
+  const [galleryError, setGalleryError] = useState(false);
+
+  useEffect(() => {
+    if (!newPersonPhotoPreview) return undefined;
+    return () => URL.revokeObjectURL(newPersonPhotoPreview);
+  }, [newPersonPhotoPreview]);
+
+  const openPhotoGallery = async (person) => {
+    setGalleryPerson(person);
+    setRecognizedPhotos([]);
+    setGalleryError(false);
+    setGalleryLoading(true);
+    try {
+      const result = await getRecognizedPersonPhotos(person.id);
+      setRecognizedPhotos(result.photos || []);
+    } catch (error) {
+      console.error('Could not load recognized photos:', error);
+      setGalleryError(true);
+    } finally {
+      setGalleryLoading(false);
+    }
+  };
 
   useEffect(() => {
     loadTreeData();
@@ -68,25 +100,47 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
     setIsSavingPerson(true);
     setPersonFormError('');
     try {
-      await createPerson({
+      let photoUrl = null;
+      if (newPersonPhoto) {
+        const uploadedPhoto = await uploadPersonPhoto(newPersonPhoto);
+        photoUrl = uploadedPhoto.photo_url;
+      }
+      const personData = {
+        ...(editingPerson || {}),
         name: newPersonName.trim(),
         relationship: newPersonRelationship.trim(),
         bio: newPersonBio.trim(),
-        photo_url: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80',
-        last_seen: 'Recently',
-      });
+        photo_url: photoUrl || editingPerson?.photo_url || null,
+        last_seen: editingPerson?.last_seen || 'Recently',
+      };
+      if (editingPerson) await updatePerson(editingPerson.id, personData);
+      else await createPerson(personData);
       setNewPersonName('');
       setNewPersonRelationship('');
       setNewPersonBio('');
+      setNewPersonPhoto(null);
+      setNewPersonPhotoPreview('');
+      setEditingPerson(null);
       setIsAddPersonOpen(false);
       await loadTreeData();
       onDataChanged?.();
     } catch (err) {
       console.error('Error adding loved one:', err);
-      setPersonFormError('Could not add this loved one. Please try again.');
+      setPersonFormError(err?.response?.data?.detail || 'Could not add this loved one. Please try again.');
     } finally {
       setIsSavingPerson(false);
     }
+  };
+
+  const openEditPerson = (person) => {
+    setEditingPerson(person);
+    setNewPersonName(person.name || '');
+    setNewPersonRelationship(person.relationship || '');
+    setNewPersonBio(person.bio || '');
+    setNewPersonPhoto(null);
+    setNewPersonPhotoPreview('');
+    setPersonFormError('');
+    setIsAddPersonOpen(true);
   };
 
   const filteredPeople = people.filter(
@@ -115,7 +169,15 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
           {canPatientAddLovedOnes && (
             <button
               type="button"
-              onClick={() => setIsAddPersonOpen(true)}
+              onClick={() => {
+                setEditingPerson(null);
+                setNewPersonName('');
+                setNewPersonRelationship('');
+                setNewPersonBio('');
+                setNewPersonPhoto(null);
+                setNewPersonPhotoPreview('');
+                setIsAddPersonOpen(true);
+              }}
               className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-[#89BE88] px-4 py-2.5 text-xs sm:text-sm font-bold text-white transition hover:bg-[#7FAF7E]"
             >
               <Plus className="h-4 w-4" />
@@ -170,8 +232,8 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#37384F]/40 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsAddPersonOpen(false); }}>
           <form onSubmit={handleAddPerson} className="w-full max-w-md space-y-4 rounded-2xl border border-[#EAEAEC] bg-white p-5 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="add-loved-one-title">
             <div className="flex items-center justify-between">
-              <h3 id="add-loved-one-title" className="text-lg font-bold text-[#37384F]">Add a loved one</h3>
-              <button type="button" onClick={() => setIsAddPersonOpen(false)} className="rounded-full p-1 text-[#9AA5B5] hover:bg-[#F7F7F5]" aria-label="Close">
+              <h3 id="add-loved-one-title" className="text-lg font-bold text-[#37384F]">{editingPerson ? 'Edit loved one' : 'Add a loved one'}</h3>
+              <button type="button" onClick={() => { setIsAddPersonOpen(false); setEditingPerson(null); }} className="rounded-full p-1 text-[#9AA5B5] hover:bg-[#F7F7F5]" aria-label="Close">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -187,10 +249,37 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
               A little about them
               <textarea value={newPersonBio} onChange={(event) => setNewPersonBio(event.target.value)} rows={3} className="w-full resize-y rounded-xl border border-[#EAEAEC] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#89BE88]/50" placeholder="Anything that helps remember them" />
             </label>
+            <div className="space-y-2">
+              <span className="block text-xs font-semibold text-[#37384F]">Photo <span className="font-normal text-[#9AA5B5]">(optional)</span></span>
+              <div className="flex items-center gap-3">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#EAEAEC] bg-[#F7F7F5]">
+                  {newPersonPhotoPreview || editingPerson?.photo_url ? <img src={newPersonPhotoPreview || formatImageUrl(editingPerson.photo_url)} alt="Loved one preview" className="h-full w-full object-cover" /> : <Users className="h-6 w-6 text-[#89BE88]" />}
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#EAEAEC] bg-white px-3 py-2 text-xs font-semibold text-[#37384F] transition hover:bg-[#F7F7F5]">
+                  <Upload className="h-4 w-4 text-[#89BE88]" />
+                  {newPersonPhoto ? 'Change photo' : 'Upload photo'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) {
+                        setNewPersonPhoto(file);
+                        setNewPersonPhotoPreview(URL.createObjectURL(file));
+                      }
+                      event.target.value = '';
+                    }}
+                  />
+                </label>
+                {newPersonPhoto && <button type="button" onClick={() => { setNewPersonPhoto(null); setNewPersonPhotoPreview(''); }} className="text-xs font-semibold text-[#9AA5B5] hover:text-rose-600">Remove</button>}
+              </div>
+              <p className="text-[10px] text-[#9AA5B5]">Choose a clear photo showing their face.</p>
+            </div>
             {personFormError && <p role="alert" className="text-xs text-rose-600">{personFormError}</p>}
             <div className="flex justify-end gap-2 pt-1">
-              <button type="button" onClick={() => setIsAddPersonOpen(false)} className="rounded-xl border border-[#EAEAEC] px-4 py-2 text-xs font-bold text-[#37384F] hover:bg-[#F7F7F5]">Cancel</button>
-              <button type="submit" disabled={isSavingPerson} className="rounded-xl bg-[#89BE88] px-4 py-2 text-xs font-bold text-white hover:bg-[#7FAF7E] disabled:opacity-60">{isSavingPerson ? 'Saving…' : 'Add loved one'}</button>
+              <button type="button" onClick={() => { setIsAddPersonOpen(false); setEditingPerson(null); }} className="rounded-xl border border-[#EAEAEC] px-4 py-2 text-xs font-bold text-[#37384F] hover:bg-[#F7F7F5]">Cancel</button>
+              <button type="submit" disabled={isSavingPerson} className="rounded-xl bg-[#89BE88] px-4 py-2 text-xs font-bold text-white hover:bg-[#7FAF7E] disabled:opacity-60">{isSavingPerson ? 'Saving…' : editingPerson ? 'Save changes' : 'Add loved one'}</button>
             </div>
           </form>
         </div>
@@ -214,6 +303,11 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
             treeData={treeData}
             patientProfile={patientProfile}
             onFilterMemoriesByPerson={onFilterMemoriesByPerson}
+            onEditPerson={canPatientAddLovedOnes ? (selected) => {
+              const personId = Number(String(selected.id).replace(/^person-/, ''));
+              const person = people.find((entry) => Number(entry.id) === personId);
+              if (person) openEditPerson(person);
+            } : undefined}
           />
         </div>
       ) : (
@@ -228,7 +322,7 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
               >
                 {/* Photo & Identity */}
                 <div className="flex items-start gap-3.5">
-                  <div className="w-16 h-16 rounded-xl overflow-hidden bg-[#F7F7F5] shrink-0 border border-[#EAEAEC]">
+                  <button type="button" onClick={() => openPhotoGallery(person)} title={`View scanned photos with ${person.name}`} className="relative w-16 h-16 rounded-xl overflow-hidden bg-[#F7F7F5] shrink-0 border border-[#EAEAEC] group/photo focus:outline-none focus:ring-2 focus:ring-[#89BE88]">
                     <img
                       src={formatImageUrl(person.photo_url)}
                       alt={person.name}
@@ -238,7 +332,8 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
                           'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80';
                       }}
                     />
-                  </div>
+                    <span className="absolute inset-0 flex items-center justify-center bg-[#37384F]/0 text-white opacity-0 group-hover/photo:bg-[#37384F]/45 group-hover/photo:opacity-100 transition" aria-hidden="true"><Images className="h-5 w-5" /></span>
+                  </button>
 
                   <div className="space-y-1 flex-1 min-w-0">
                     <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#89BE88]/15 text-[#4A7B49] text-[11px] font-bold truncate max-w-full">
@@ -293,6 +388,17 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
                   </button>
 
                   <div className="flex items-center gap-1.5">
+                    {canPatientAddLovedOnes && (
+                      <button
+                        type="button"
+                        onClick={() => openEditPerson(person)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#EAEAEC] bg-white px-2.5 py-1.5 text-xs font-bold text-[#37384F] transition hover:bg-[#F7F7F5]"
+                        title={`Edit ${person.name}`}
+                      >
+                        <Pencil className="h-3.5 w-3.5 text-[#89BE88]" />
+                        <span>Edit</span>
+                      </button>
+                    )}
                     <button
                       onClick={() => onFilterMemoriesByPerson(person.name)}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F7F7F5] border border-[#EAEAEC] hover:bg-white text-[#37384F] text-xs font-bold transition"
@@ -317,6 +423,33 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
               </div>
             );
           })}
+        </div>
+      )}
+
+      {galleryPerson && (
+        <div className="fixed inset-0 z-[95] flex items-center justify-center bg-[#37384F]/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setGalleryPerson(null); }}>
+          <section className="w-full max-w-3xl max-h-[85vh] overflow-hidden rounded-2xl bg-white shadow-xl" role="dialog" aria-modal="true" aria-labelledby="recognized-photos-title">
+            <header className="flex items-center justify-between border-b border-[#EAEAEC] px-5 py-4">
+              <div>
+                <h3 id="recognized-photos-title" className="text-lg font-bold text-[#37384F]">Photos with {galleryPerson.name}</h3>
+                <p className="text-xs text-[#9AA5B5]">Photos confirmed in the face scanner</p>
+              </div>
+              <button type="button" onClick={() => setGalleryPerson(null)} className="rounded-full p-2 text-[#9AA5B5] hover:bg-[#F7F7F5]" aria-label="Close photo gallery"><X className="h-5 w-5" /></button>
+            </header>
+            <div className="max-h-[calc(85vh-5rem)] overflow-y-auto p-5">
+              {galleryLoading ? (
+                <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-[#89BE88]" /></div>
+              ) : galleryError ? (
+                <div className="py-12 text-center text-sm text-rose-600">Could not load scanned photos. Please try again.</div>
+              ) : recognizedPhotos.length ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {recognizedPhotos.map((photo) => <img key={photo.filename} src={formatImageUrl(photo.url)} alt={`Recognized photo with ${galleryPerson.name}`} className="aspect-square w-full rounded-xl border border-[#EAEAEC] bg-[#F7F7F5] object-cover" loading="lazy" />)}
+                </div>
+              ) : (
+                <div className="py-12 text-center text-sm text-[#9AA5B5]">No confirmed face-scanner photos for {galleryPerson.name} yet.</div>
+              )}
+            </div>
+          </section>
         </div>
       )}
     </div>

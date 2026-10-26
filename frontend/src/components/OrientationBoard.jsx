@@ -22,6 +22,7 @@ import {
 import { toggleRoutine, formatImageUrl, getMergedSchedule } from '../services/api';
 import { speakText, stopSpeech } from '../utils/speech';
 import MedicationTracker from './MedicationTracker';
+import DailyMoodCheckIn from './DailyMoodCheckIn';
 
 function parseScheduleMinutes(value) {
   if (!value) return null;
@@ -311,6 +312,8 @@ export default function OrientationBoard({
           </p>
         </div>
       </div>
+
+      <DailyMoodCheckIn />
 
       {/* Middle Grid: Events / Routines (Left) & Loved Ones / Caregiver Note (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

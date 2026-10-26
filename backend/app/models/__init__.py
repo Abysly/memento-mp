@@ -5,6 +5,8 @@ from app.models.location import Location, Geofence
 from app.models.medication import Medication, MedicationLog
 from app.models.calendar import CalendarEvent, RoutineException, ScheduleReminder
 from app.models.quiz import QuizSession, QuizQuestion
+from app.models.mood_checkin import MoodCheckIn
+from app.models.photo import PhotoUpload
 
 __all__ = [
     "Memory",
@@ -20,4 +22,6 @@ __all__ = [
     "ScheduleReminder",
     "QuizSession",
     "QuizQuestion",
+    "MoodCheckIn",
+    "PhotoUpload",
 ]

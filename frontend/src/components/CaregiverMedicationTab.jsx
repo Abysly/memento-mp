@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Pill, Trash2, CheckCircle2, Clock, Plus, AlertCircle, Sparkles, UserCheck } from 'lucide-react';
-import { getAllMedications, createMedication, deleteMedication } from '../services/api';
+import { Pill, Trash2, CheckCircle2, Clock, Plus, AlertCircle, Sparkles, UserCheck, History, XCircle, CalendarDays } from 'lucide-react';
+import { getAllMedications, createMedication, deleteMedication, getMedicationHistory } from '../services/api';
 
 const DEFAULT_SCHEDULE_TIMES = {
   Morning: '8:30 AM',
@@ -14,6 +14,9 @@ export default function CaregiverMedicationTab({ patientName = 'Patient', onData
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState({ type: '', text: '' });
+  const [medicationHistory, setMedicationHistory] = useState([]);
+  const [historyDays, setHistoryDays] = useState(30);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(true);
 
   // Form states
   const [name, setName] = useState('');
@@ -44,6 +47,23 @@ export default function CaregiverMedicationTab({ patientName = 'Patient', onData
   useEffect(() => {
     fetchMedications();
   }, []);
+
+  useEffect(() => {
+    let isCurrent = true;
+    setIsHistoryLoading(true);
+    getMedicationHistory(historyDays)
+      .then((records) => {
+        if (isCurrent) setMedicationHistory(Array.isArray(records) ? records : []);
+      })
+      .catch((err) => {
+        console.error('Error fetching medication history:', err);
+        if (isCurrent) setMedicationHistory([]);
+      })
+      .finally(() => {
+        if (isCurrent) setIsHistoryLoading(false);
+      });
+    return () => { isCurrent = false; };
+  }, [historyDays]);
 
   const handleTimeOfDayChange = (newTimeOfDay) => {
     setTimeOfDay(newTimeOfDay);
@@ -362,6 +382,67 @@ export default function CaregiverMedicationTab({ patientName = 'Patient', onData
           )}
         </div>
       </div>
+
+      <section className="space-y-4 border-t border-slate-100 pt-7">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
+              <History className="h-5 w-5 text-indigo-600" />
+              Medication History
+            </h3>
+            <p className="mt-1 text-xs text-slate-500">Taken and missed doses recorded for {patientName}.</p>
+          </div>
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+            <CalendarDays className="h-4 w-4" />
+            Show last
+            <select
+              value={historyDays}
+              onChange={(event) => setHistoryDays(Number(event.target.value))}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+            >
+              <option value={7}>7 days</option>
+              <option value={30}>30 days</option>
+              <option value={90}>90 days</option>
+            </select>
+          </label>
+        </div>
+
+        {isHistoryLoading ? (
+          <div className="h-20 animate-pulse rounded-xl bg-slate-100" />
+        ) : medicationHistory.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center">
+            <p className="text-sm font-semibold text-slate-700">No doses have been recorded in the last {historyDays} days.</p>
+            <p className="mt-1 text-xs text-slate-500">Taken and missed doses will appear here when logged.</p>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-2 text-xs font-semibold">
+              <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-800">{medicationHistory.filter((record) => record.status === 'taken').length} taken</span>
+              <span className="rounded-full bg-rose-50 px-3 py-1.5 text-rose-800">{medicationHistory.filter((record) => record.status === 'skipped').length} missed</span>
+            </div>
+            <div className="max-h-[420px] divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-white">
+              {medicationHistory.map((record, index) => {
+                const isTaken = record.status === 'taken';
+                const displayDate = new Date(`${record.date_str}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+                return (
+                  <div key={`${record.medication_id}-${record.date_str}-${index}`} className="flex items-center justify-between gap-3 p-3.5 sm:px-4">
+                    <div className="flex min-w-0 items-center gap-3">
+                      {isTaken ? <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" /> : <XCircle className="h-5 w-5 shrink-0 text-rose-600" />}
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-slate-800">{record.medication_name}</p>
+                        <p className="mt-0.5 text-xs text-slate-500">{record.dosage || 'Dose not specified'} · {displayDate}</p>
+                      </div>
+                    </div>
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${isTaken ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
+                      {isTaken ? 'Taken' : 'Missed'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </section>
     </div>
   );
 }

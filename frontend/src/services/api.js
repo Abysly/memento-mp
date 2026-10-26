@@ -31,6 +31,11 @@ export const createMemory = async (memoryData) => {
   return response.data;
 };
 
+export const updateMemory = async (id, memoryData) => {
+  const response = await API.put(`/memories/${id}`, memoryData);
+  return response.data;
+};
+
 export const deleteMemory = async (id) => {
   const response = await API.delete(`/memories/${id}`);
   return response.data;
@@ -65,6 +70,27 @@ export const getPeople = async () => {
   return response.data;
 };
 
+export const getRecognizedPersonPhotos = async (personId) => {
+  const response = await API.get(`/people/${personId}/recognized-photos`);
+  return response.data;
+};
+
+export const getPhotos = async () => {
+  const response = await API.get('/photos/');
+  return response.data;
+};
+
+export const uploadPhotos = async (files, { album = 'Uploads', capturedAt } = {}) => {
+  const formData = new FormData();
+  files.forEach((file) => formData.append('files', file));
+  formData.append('album', album);
+  if (capturedAt) formData.append('captured_at', capturedAt);
+  const response = await API.post('/photos/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+};
+
 export const getFamilyTree = async () => {
   const response = await API.get('/people/tree');
   return response.data;
@@ -72,6 +98,11 @@ export const getFamilyTree = async () => {
 
 export const createPerson = async (personData) => {
   const response = await API.post('/people/', personData);
+  return response.data;
+};
+
+export const updatePerson = async (id, personData) => {
+  const response = await API.put(`/people/${id}`, personData);
   return response.data;
 };
 
@@ -231,18 +262,42 @@ export const getLocationMarkers = async () => (await API.get('/locations/markers
 export const clearLocationMarker = async (sourceType, sourceId) => (await API.delete(`/locations/markers/${sourceType}/${sourceId}`)).data;
 
 // --- Medications ---
-export const getTodayMedications = async () => {
-  const response = await API.get('/medications/today');
+export const getTodayMedications = async (dateStr) => {
+  const response = await API.get('/medications/today', { params: dateStr ? { date_str: dateStr } : {} });
   return response.data;
 };
 
-export const takeMedication = async (id) => {
-  const response = await API.post(`/medications/${id}/take`);
+export const getMedicationHistory = async (days = 30) => {
+  const response = await API.get('/medications/history', { params: { days } });
   return response.data;
 };
 
-export const undoMedication = async (id) => {
-  const response = await API.post(`/medications/${id}/undo`);
+// --- Daily mood check-ins ---
+export const getMoodCheckIns = async ({ startDate, endDate } = {}) => {
+  const params = {};
+  if (startDate) params.start_date = startDate;
+  if (endDate) params.end_date = endDate;
+  const response = await API.get('/mood-checkins', { params });
+  return response.data;
+};
+
+export const createMoodCheckIn = async (checkIn) => {
+  const response = await API.post('/mood-checkins', checkIn);
+  return response.data;
+};
+
+export const takeMedication = async (id, dateStr) => {
+  const response = await API.post(`/medications/${id}/take`, null, { params: dateStr ? { date_str: dateStr } : {} });
+  return response.data;
+};
+
+export const missMedication = async (id, dateStr) => {
+  const response = await API.post(`/medications/${id}/miss`, null, { params: dateStr ? { date_str: dateStr } : {} });
+  return response.data;
+};
+
+export const undoMedication = async (id, dateStr) => {
+  const response = await API.post(`/medications/${id}/undo`, null, { params: dateStr ? { date_str: dateStr } : {} });
   return response.data;
 };
 
@@ -459,6 +514,11 @@ export const getRecognitionPeople = async () => {
   return response.data;
 };
 
+export const resetRecognitionStore = async () => {
+  const response = await API.delete('/recognition/store');
+  return response.data;
+};
+
 /** Confirm a suggested identity match after caregiver review. */
 export const confirmFaceMatch = async (faceId, personId) => {
   const formData = new FormData();
@@ -472,10 +532,12 @@ export const confirmFaceMatch = async (faceId, personId) => {
 };
 
 /** Name an unknown face, creating a new person record if needed. */
-export const confirmUnknownFace = async (faceId, name, relationship = '') => {
+export const confirmUnknownFace = async (faceId, name, relationship = '', lovedOneId = null, createLovedOne = false) => {
   const formData = new FormData();
   formData.append('name', name);
   formData.append('relationship', relationship);
+  if (lovedOneId) formData.append('loved_one_id', lovedOneId);
+  if (createLovedOne) formData.append('create_loved_one', 'true');
   const response = await API.post(
     `/recognition/faces/${encodeURIComponent(faceId)}/confirm-unknown`,
     formData,

@@ -46,7 +46,9 @@ import {
   getMergedSchedule,
   getPeople,
   dismissReminder,
+  getMoodCheckIns,
 } from '../services/api';
+import { getMoodOption } from '../utils/moods';
 
 const CATEGORIES = [
   'Personal Care',
@@ -122,6 +124,7 @@ export default function RoutineCalendar({
   // Data states
   const [routines, setRoutines] = useState([]);
   const [monthEvents, setMonthEvents] = useState([]);
+  const [monthMoodCheckIns, setMonthMoodCheckIns] = useState([]);
   const [daySchedule, setDaySchedule] = useState({ items: [], notes: [], date: '' });
   const [people, setPeople] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -191,11 +194,15 @@ export default function RoutineCalendar({
       const month = currentDate.getMonth();
       const start = new Date(year, month - 1, 20);
       const end = new Date(year, month + 2, 10);
-      const data = await getCalendarEvents({
+      const [data, moodData] = await Promise.all([getCalendarEvents({
         start_date: formatIsoDate(start),
         end_date: formatIsoDate(end),
-      });
+      }), getMoodCheckIns({ startDate: formatIsoDate(start), endDate: formatIsoDate(end) }).catch((err) => {
+        console.warn('Could not load mood markers for the calendar:', err);
+        return [];
+      })]);
       setMonthEvents(data || []);
+      setMonthMoodCheckIns(moodData || []);
     } catch (err) {
       console.error('Error loading month events:', err);
     }
@@ -757,6 +764,8 @@ export default function RoutineCalendar({
 
               // Filter events on this day
               const dayEvs = monthEvents.filter((e) => e.event_date === dayItem.dateStr);
+              const dayMood = monthMoodCheckIns.find((checkIn) => checkIn.date_str === dayItem.dateStr);
+              const moodOption = dayMood ? getMoodOption(dayMood.mood) : null;
 
               return (
                 <div
@@ -779,19 +788,26 @@ export default function RoutineCalendar({
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span
-                      className={`text-xs sm:text-sm font-bold w-6 h-6 flex items-center justify-center rounded-full ${
-                        isToday
-                          ? 'bg-rose-500 text-white font-extrabold shadow-xs'
-                          : isSelected
-                          ? 'bg-amber-600 text-white'
-                          : dayItem.isCurrentMonth
-                          ? 'text-slate-700'
-                          : 'text-slate-400'
-                      }`}
-                    >
-                      {dayItem.date.getDate()}
-                    </span>
+                    <div className="flex items-center gap-1">
+                      <span
+                        className={`text-xs sm:text-sm font-bold w-6 h-6 flex items-center justify-center rounded-full ${
+                          isToday
+                            ? 'bg-rose-500 text-white font-extrabold shadow-xs'
+                            : isSelected
+                            ? 'bg-amber-600 text-white'
+                            : dayItem.isCurrentMonth
+                            ? 'text-slate-700'
+                            : 'text-slate-400'
+                        }`}
+                      >
+                        {dayItem.date.getDate()}
+                      </span>
+                      {moodOption && (
+                        <span className="text-base leading-none" role="img" aria-label={`Mood check-in: ${moodOption.label}`} title={`Mood check-in: ${moodOption.label}`}>
+                          {moodOption.emoji}
+                        </span>
+                      )}
+                    </div>
 
                     {/* Routine indicator for daily schedule */}
                     {dayItem.isCurrentMonth && routines.length > 0 && (
@@ -855,6 +871,8 @@ export default function RoutineCalendar({
             const isToday = wDay.dateStr === todayIso;
             const isSelected = wDay.dateStr === selectedDateStr;
             const dayEvs = monthEvents.filter((e) => e.event_date === wDay.dateStr);
+            const dayMood = monthMoodCheckIns.find((checkIn) => checkIn.date_str === wDay.dateStr);
+            const moodOption = dayMood ? getMoodOption(dayMood.mood) : null;
 
             return (
               <div
@@ -886,11 +904,18 @@ export default function RoutineCalendar({
                         })}
                       </span>
                     </div>
+                    <div className="flex items-center gap-2">
+                    {moodOption && (
+                      <span className="text-2xl" role="img" aria-label={`Mood check-in: ${moodOption.label}`} title={`Mood check-in: ${moodOption.label}`}>
+                        {moodOption.emoji}
+                      </span>
+                    )}
                     {isToday && (
                       <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-500 text-white">
                         Today
                       </span>
                     )}
+                    </div>
                   </div>
 
                   {/* Routine Count */}

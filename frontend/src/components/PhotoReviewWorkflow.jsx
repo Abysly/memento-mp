@@ -24,8 +24,10 @@ import {
   getPendingFaces,
   getFaceCropUrl,
   getRecognitionPeople,
+  resetRecognitionStore,
   confirmFaceMatch,
   confirmUnknownFace,
+  getPeople,
   confirmFaceAsPatient,
   getPendingClusters,
   getClusterDetails,
@@ -73,10 +75,12 @@ function FaceCropImg({ faceId, className = '' }) {
 }
 
 // ─── Per-face action panel ────────────────────────────────────────────────────
-function FaceActionPanel({ face, knownPeople, onActionDone }) {
+function FaceActionPanel({ face, knownPeople, lovedOnes, onActionDone }) {
   const [mode, setMode] = useState(null); // null | 'name' | 'suggest'
   const [nameInput, setNameInput] = useState('');
   const [relInput, setRelInput] = useState('');
+  const [lovedOneId, setLovedOneId] = useState('');
+  const [createLovedOne, setCreateLovedOne] = useState(false);
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState(null);
 
@@ -106,7 +110,7 @@ function FaceActionPanel({ face, knownPeople, onActionDone }) {
   const handleNameSubmit = () => {
     if (!nameInput.trim()) return;
     doAction(
-      () => confirmUnknownFace(face.face_id, nameInput.trim(), relInput.trim()),
+      () => confirmUnknownFace(face.face_id, nameInput.trim(), relInput.trim(), lovedOneId || null, createLovedOne),
       `Named as ${nameInput.trim()}`
     );
   };
@@ -182,11 +186,33 @@ function FaceActionPanel({ face, knownPeople, onActionDone }) {
       {/* Name panel */}
       {mode === 'name' && (
         <div className="p-3 bg-[#F7F7F5] rounded-xl border border-[#EAEAEC] space-y-2">
+          {lovedOnes.length > 0 && (
+            <select
+              value={lovedOneId}
+              onChange={(e) => {
+                const selected = lovedOnes.find((person) => String(person.id) === e.target.value);
+                setLovedOneId(e.target.value);
+                setCreateLovedOne(false);
+                if (selected) {
+                  setNameInput(selected.name || '');
+                  setRelInput(selected.relationship || '');
+                }
+              }}
+              className="w-full px-3 py-2 text-xs rounded-lg border border-[#EAEAEC] focus:outline-none focus:border-[#89BE88] bg-white text-[#37384F]"
+            >
+              <option value="">Link to a loved one (optional)</option>
+              {lovedOnes.map((person) => <option key={person.id} value={person.id}>{person.name} · {person.relationship}</option>)}
+            </select>
+          )}
           <input
             type="text"
             placeholder="Person's name *"
             value={nameInput}
-            onChange={(e) => setNameInput(e.target.value)}
+            onChange={(e) => {
+              setNameInput(e.target.value);
+              const selected = lovedOnes.find((person) => String(person.id) === lovedOneId);
+              if (selected && selected.name !== e.target.value) setLovedOneId('');
+            }}
             className="w-full px-3 py-2 text-xs rounded-lg border border-[#EAEAEC] focus:outline-none focus:border-[#89BE88] bg-white text-[#37384F]"
           />
           <input
@@ -196,6 +222,17 @@ function FaceActionPanel({ face, knownPeople, onActionDone }) {
             onChange={(e) => setRelInput(e.target.value)}
             className="w-full px-3 py-2 text-xs rounded-lg border border-[#EAEAEC] focus:outline-none focus:border-[#89BE88] bg-white text-[#37384F]"
           />
+          {!lovedOneId && (
+            <label className="flex items-start gap-2 rounded-lg border border-[#EAEAEC] bg-white px-3 py-2 text-xs text-[#37384F]">
+              <input
+                type="checkbox"
+                checked={createLovedOne}
+                onChange={(e) => setCreateLovedOne(e.target.checked)}
+                className="mt-0.5 accent-[#89BE88]"
+              />
+              <span><strong>Also add to Who’s Who</strong><span className="block text-[10px] text-[#9AA5B5]">Use this scanned photo as their loved-one profile picture.</span></span>
+            </label>
+          )}
           <div className="flex gap-2">
             <button
               disabled={busy || !nameInput.trim()}
@@ -246,7 +283,7 @@ function FaceActionPanel({ face, knownPeople, onActionDone }) {
 }
 
 // ─── Single face card ─────────────────────────────────────────────────────────
-function FaceCard({ face, knownPeople, onActionDone }) {
+function FaceCard({ face, knownPeople, lovedOnes, onActionDone }) {
   const [busy, setBusy] = useState(false);
 
   const handleQuickDismiss = async () => {
@@ -312,7 +349,7 @@ function FaceCard({ face, knownPeople, onActionDone }) {
 
       {/* Action panel */}
       <div className="px-4 pb-4 border-t border-[#EAEAEC] pt-3">
-        <FaceActionPanel face={face} knownPeople={knownPeople} onActionDone={onActionDone} />
+        <FaceActionPanel face={face} knownPeople={knownPeople} lovedOnes={lovedOnes} onActionDone={onActionDone} />
       </div>
     </div>
   );
@@ -607,6 +644,8 @@ export default function PhotoReviewWorkflow() {
   const [clustersLoading, setClustersLoading] = useState(false);
 
   const [knownPeople, setKnownPeople] = useState([]);
+  const [lovedOnes, setLovedOnes] = useState([]);
+  const [resettingStore, setResettingStore] = useState(false);
 
   const [inspectClusterId, setInspectClusterId] = useState(null);
 
@@ -653,11 +692,20 @@ export default function PhotoReviewWorkflow() {
     }
   }, []);
 
+  const loadLovedOnes = useCallback(async () => {
+    try {
+      setLovedOnes(await getPeople());
+    } catch (e) {
+      console.error('Failed to load loved ones', e);
+    }
+  }, []);
+
   useEffect(() => {
     loadPendingFaces();
     loadClusters();
     loadKnownPeople();
-  }, [loadPendingFaces, loadClusters, loadKnownPeople]);
+    loadLovedOnes();
+  }, [loadPendingFaces, loadClusters, loadKnownPeople, loadLovedOnes]);
 
   const handleUpload = async (files) => {
     setUploadLoading(true);
@@ -698,6 +746,23 @@ export default function PhotoReviewWorkflow() {
     }
   };
 
+  const handleResetPhotoStore = async () => {
+    if (!window.confirm('Reset the face-recognition store? This permanently deletes scanned photos, pending reviews, saved face identities, and their matching data. Who’s Who profiles will stay, but their face links must be confirmed again.')) return;
+    setResettingStore(true);
+    try {
+      const result = await resetRecognitionStore();
+      setUploadResult(null);
+      setUploadError(null);
+      showToast(`Recognition store cleared · ${result.photos_deleted} photo(s) and ${result.identities_cleared} identity(ies) removed`);
+      await Promise.all([loadPendingFaces(), loadClusters(), loadKnownPeople()]);
+    } catch (error) {
+      console.error('Could not reset scanned photo history:', error);
+      setUploadError(error?.response?.data?.detail || 'Could not reset the scanned photo history.');
+    } finally {
+      setResettingStore(false);
+    }
+  };
+
   const handleDismissCluster = async (clusterId) => {
     if (!window.confirm('Dismiss this cluster? None of its faces will be registered.')) return;
     try {
@@ -712,17 +777,29 @@ export default function PhotoReviewWorkflow() {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div>
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#89BE88]/15 text-[#4A7B49] text-xs font-bold mb-1.5">
-          <ScanFace className="w-3.5 h-3.5 text-[#89BE88]" />
-          <span>Face Recognition · Caregiver Review</span>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#89BE88]/15 text-[#4A7B49] text-xs font-bold mb-1.5">
+            <ScanFace className="w-3.5 h-3.5 text-[#89BE88]" />
+            <span>Face Recognition · Caregiver Review</span>
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#37384F] tracking-tight">
+            Photo Review
+          </h2>
+          <p className="text-xs sm:text-sm text-[#9AA5B5] mt-0.5">
+            Upload photos, review detected faces, and confirm identities. All suggestions require your explicit approval.
+          </p>
         </div>
-        <h2 className="text-2xl sm:text-3xl font-extrabold text-[#37384F] tracking-tight">
-          Photo Review
-        </h2>
-        <p className="text-xs sm:text-sm text-[#9AA5B5] mt-0.5">
-          Upload photos, review detected faces, and confirm identities. All suggestions require your explicit approval.
-        </p>
+        <button
+          type="button"
+          onClick={handleResetPhotoStore}
+          disabled={resettingStore}
+          className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-wait disabled:opacity-60"
+          title="Delete scanned photos, review history, and saved face identities while keeping Who's Who profiles"
+        >
+          {resettingStore ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+          {resettingStore ? 'Resetting…' : 'Reset scan store'}
+        </button>
       </div>
 
       {/* Upload zone */}
@@ -821,6 +898,7 @@ export default function PhotoReviewWorkflow() {
                   key={face.face_id}
                   face={face}
                   knownPeople={knownPeople}
+                  lovedOnes={lovedOnes}
                   onActionDone={handleActionDone}
                 />
               ))}

@@ -12,9 +12,11 @@ import {
   Mic,
   Play,
   Pause,
+  Pencil,
 } from 'lucide-react';
 import { formatImageUrl } from '../services/api';
 import { speakText, stopSpeech } from '../utils/speech';
+import EditMemoryModal from './EditMemoryModal';
 
 export default function MemoryTimeline({
   memories = [],
@@ -27,10 +29,13 @@ export default function MemoryTimeline({
   onOpenAddModal,
   voiceEnabled = true,
   focusMemoryId,
+  canPatientEditMemories = false,
+  onMemoryUpdated,
 }) {
   const [activeStoryMemory, setActiveStoryMemory] = useState(null);
   const [speakingMemoryId, setSpeakingMemoryId] = useState(null);
   const [playingAudioMemoryId, setPlayingAudioMemoryId] = useState(null);
+  const [editingMemory, setEditingMemory] = useState(null);
   const currentAudioElementRef = useRef(null);
   useEffect(() => {
     if (!focusMemoryId) return;
@@ -297,6 +302,18 @@ export default function MemoryTimeline({
                           </span>
                         )}
 
+                        {canPatientEditMemories && (
+                          <button
+                            type="button"
+                            onClick={(event) => { event.stopPropagation(); setEditingMemory(mem); }}
+                            className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-xl border border-white/70 bg-white/95 px-2.5 py-1.5 text-xs font-bold text-[#37384F] shadow-sm transition hover:bg-white"
+                            title={`Edit ${mem.title}`}
+                          >
+                            <Pencil className="h-3.5 w-3.5 text-[#4A7B49]" />
+                            <span>Edit</span>
+                          </button>
+                        )}
+
                         {/* Recorded Voice Badge / Button */}
                         {mem.audio_url && (
                           <button
@@ -494,6 +511,13 @@ export default function MemoryTimeline({
             </div>
           </div>
         </div>
+      )}
+      {editingMemory && (
+        <EditMemoryModal
+          memory={editingMemory}
+          onClose={() => setEditingMemory(null)}
+          onSaved={onMemoryUpdated}
+        />
       )}
     </div>
   );

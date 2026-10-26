@@ -93,6 +93,18 @@ def create_memory(memory: MemoryCreate, db: Session = Depends(get_db)):
     db.refresh(db_memory)
     return db_memory
 
+
+@router.put("/{memory_id}", response_model=MemoryResponse)
+def update_memory(memory_id: int, memory: MemoryCreate, db: Session = Depends(get_db)):
+    db_memory = db.query(Memory).filter(Memory.id == memory_id).first()
+    if not db_memory:
+        raise HTTPException(status_code=404, detail="Memory not found")
+    for field, value in memory.model_dump().items():
+        setattr(db_memory, field, value)
+    db.commit()
+    db.refresh(db_memory)
+    return db_memory
+
 @router.delete("/{memory_id}")
 def delete_memory(memory_id: int, db: Session = Depends(get_db)):
     mem = db.query(Memory).filter(Memory.id == memory_id).first()

@@ -2,6 +2,7 @@ export const DEFAULT_FEATURES = {
   today: true,
   calendar: true,
   memories: true,
+  photos: true,
   people: true,
   journey: true,
   scanner: true,
