@@ -7,6 +7,7 @@ import {
   Lightbulb,
   Eye,
   ArrowRight,
+  ArrowLeft,
   RotateCcw,
   CheckCircle2,
   XCircle,
@@ -42,6 +43,7 @@ export default function MemoryQuiz({
   onOpenAddModal,
   voiceEnabled = true,
   patientProfile = null,
+  onBackToHub = null,
 }) {
   // Session lifecycle state: 'home' | 'playing' | 'results'
   const [viewState, setViewState] = useState('home');
@@ -274,6 +276,21 @@ export default function MemoryQuiz({
 
     return (
       <div className="max-w-4xl mx-auto space-y-6 animate-fade-in pb-12 select-none">
+        {onBackToHub && (
+          <div>
+            <button
+              onClick={() => {
+                stopSpeech();
+                onBackToHub();
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-[#37384F] bg-white border border-[#EAEAEC] hover:bg-[#F7F7F5] transition-colors shadow-sm"
+            >
+              <ArrowLeft className="w-4 h-4 text-[#9AA5B5]" />
+              Back to Games Hub
+            </button>
+          </div>
+        )}
+
         {/* Welcome & Intro Header */}
         <div className="bg-white rounded-2xl p-6 border border-[#EAEAEC] shadow-[0_2px_12px_rgba(55,56,79,0.02)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
@@ -568,6 +585,21 @@ export default function MemoryQuiz({
 
     return (
       <div className="max-w-3xl mx-auto space-y-6 animate-fade-in pb-12">
+        {onBackToHub && (
+          <div>
+            <button
+              onClick={() => {
+                stopSpeech();
+                onBackToHub();
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-[#37384F] bg-white border border-[#EAEAEC] hover:bg-[#F7F7F5] transition-colors shadow-sm"
+            >
+              <ArrowLeft className="w-4 h-4 text-[#9AA5B5]" />
+              Back to Games Hub
+            </button>
+          </div>
+        )}
+
         {/* Progress header */}
         <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm space-y-2">
           <div className="flex items-center justify-between text-xs font-bold text-slate-500">
@@ -882,6 +914,19 @@ export default function MemoryQuiz({
               <RotateCcw className="w-4 h-4" />
               <span>Try Another Memory Quiz</span>
             </button>
+            {onBackToHub && (
+              <button
+                type="button"
+                onClick={() => {
+                  stopSpeech();
+                  onBackToHub();
+                }}
+                className="px-6 py-3 rounded-2xl bg-[#89BE88] hover:bg-[#7EAF7D] text-white font-bold text-sm shadow-sm transition flex items-center gap-2"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to Games Hub</span>
+              </button>
+            )}
             {onNavigateTab && (
               <button
                 type="button"

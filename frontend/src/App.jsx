@@ -6,7 +6,7 @@ import MemoryTimeline from './components/MemoryTimeline';
 import FamiliarPeople from './components/FamiliarPeople';
 import FaceScanner from './components/FaceScanner';
 import AskMemento from './components/AskMemento';
-import MemoryQuiz from './components/MemoryQuiz';
+import MemoryGamesHub from './components/MemoryGamesHub';
 import GroundingModal from './components/GroundingModal';
 import AddMemoryModal from './components/AddMemoryModal';
 import JourneyMap from './components/JourneyMap';
@@ -200,7 +200,7 @@ function App() {
         return 'Ask Memento';
       case 'quiz':
       case 'games':
-        return 'Memory Recall Quiz';
+        return 'Memory Games';
       default:
         return 'Dashboard';
     }
@@ -341,14 +341,14 @@ function App() {
             </button>
             <button
               onClick={() => {
-                setActiveTab('quiz');
+                setActiveTab('games');
                 setIsMobileMenuOpen(false);
               }}
               className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
-                activeTab === 'quiz' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
+                activeTab === 'games' || activeTab === 'quiz' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
               }`}
             >
-              Memory Quiz
+              Memory Games
             </button>
             <button
               onClick={() => {
@@ -366,26 +366,43 @@ function App() {
         <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#F7F7F5]">
           {/* Top Utility Header Bar */}
           <header className="px-5 sm:px-8 pt-5 pb-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
-            {/* Search Input (Matching screenshot's compact rounded pill with search icon) */}
-            <div className="relative flex-1 max-w-sm sm:max-w-md">
-              <div className="flex items-center bg-[#EDEDED] hover:bg-white focus-within:bg-white border border-transparent focus-within:border-[#89BE88]/50 rounded-2xl px-3.5 py-2 transition-all">
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search memories, loved ones, routines..."
-                  className="w-full bg-transparent text-xs sm:text-sm text-[#37384F] placeholder-[#9AA5B5] focus:outline-none pr-7"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (searchQuery && activeTab !== 'memories') setActiveTab('memories');
-                  }}
-                  className="text-[#37384F] hover:text-[#89BE88] transition"
-                  title="Search"
-                >
-                  <Search className="w-4 h-4 text-[#37384F]" />
-                </button>
+            {/* App Brand Identity & Search */}
+            <div className="flex items-center gap-3.5 flex-1 max-w-lg">
+              <div className="hidden sm:flex items-center gap-2.5 shrink-0 select-none">
+                <div className="w-8 h-8 rounded-xl bg-[#89BE88] text-white flex items-center justify-center font-bold text-sm shadow-xs">
+                  M
+                </div>
+                <div className="flex flex-col">
+                  <span className="font-extrabold text-sm sm:text-base text-[#37384F] leading-tight tracking-tight">
+                    Memento
+                  </span>
+                  <span className="text-[10px] text-[#9AA5B5] font-medium leading-none">
+                    Memory Companion
+                  </span>
+                </div>
+              </div>
+
+              {/* Search Input (Matching screenshot's compact rounded pill with search icon) */}
+              <div className="relative flex-1">
+                <div className="flex items-center bg-[#EDEDED] hover:bg-white focus-within:bg-white border border-transparent focus-within:border-[#89BE88]/50 rounded-2xl px-3.5 py-2 transition-all">
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search memories, loved ones, routines..."
+                    className="w-full bg-transparent text-xs sm:text-sm text-[#37384F] placeholder-[#9AA5B5] focus:outline-none pr-7"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (searchQuery && activeTab !== 'memories') setActiveTab('memories');
+                    }}
+                    className="text-[#37384F] hover:text-[#89BE88] transition"
+                    title="Search"
+                  >
+                    <Search className="w-4 h-4 text-[#37384F]" />
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -536,7 +553,7 @@ function App() {
                 )}
 
                 {(activeTab === 'quiz' || activeTab === 'games') && (
-                  <MemoryQuiz
+                  <MemoryGamesHub
                     onNavigateTab={setActiveTab}
                     onOpenAddModal={() => setIsAddModalOpen(true)}
                     voiceEnabled={voiceEnabled}

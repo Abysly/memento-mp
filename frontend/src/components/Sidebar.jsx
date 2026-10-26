@@ -36,7 +36,7 @@ export default function Sidebar({
     { id: 'journey', featureKey: 'journey', label: 'Safe Zone & Journey', icon: Navigation },
     { id: 'scanner', featureKey: 'scanner', label: 'Face Scanner', icon: ScanFace },
     { id: 'companion', featureKey: 'companion', label: 'Ask Memento', icon: MessageSquare },
-    { id: 'quiz', featureKey: 'games', label: 'Memory Quiz', icon: Gamepad2 },
+    { id: 'games', featureKey: 'games', label: 'Memory Games', icon: Gamepad2 },
   ];
 
   const visibleItems = patientNavItems.filter(
@@ -68,6 +68,9 @@ export default function Sidebar({
             Memento Dashboard
           </span>
         </button>
+        <span className="text-[10px] font-extrabold tracking-wider uppercase text-white/95 leading-none">
+          Memento
+        </span>
       </div>
 
       {/* Center Navigation Icons Stack */}

@@ -77,7 +77,7 @@ export default function OrientationBoard({
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#89BE88]/15 text-[#4A7B49] text-xs font-bold">
             <Calendar className="w-3.5 h-3.5 text-[#6AA869]" />
-            <span>{orientation?.date_display || 'Today'}</span>
+            <span>Memento Compass • {orientation?.date_display || 'Today'}</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-[#37384F] tracking-tight">
             Good {timeOfDay}{orientation?.preferred_name ? `, ${orientation.preferred_name}` : ''}
