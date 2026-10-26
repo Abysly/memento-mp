@@ -1,9 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException
+import os
+import uuid
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy.orm import Session
 from typing import List
 from app.core.database import get_db
 from app.models.person import Person
 from app.models.orientation import PatientProfile
+from app.services.face_detector import assert_face_detected
 from app.schemas.person import (
     PersonCreate,
     PersonResponse,
@@ -231,3 +234,37 @@ def delete_person(person_id: int, db: Session = Depends(get_db)):
     db.delete(person)
     db.commit()
     return {"status": "deleted", "id": person_id}
+
+@router.post("/upload-photo")
+async def upload_person_photo(file: UploadFile = File(...)):
+    """
+    Upload a portrait photo for a loved one.
+    Strictly verifies that a face is present, rejecting with HTTP 400 if no face is detected.
+    """
+    if not file or not file.filename:
+        raise HTTPException(status_code=400, detail="No file provided")
+
+    content = await file.read()
+    assert_face_detected(
+        content,
+        error_message="No face detected in the uploaded photo. Please upload a clear photo showing the person's face."
+    )
+
+    ext = os.path.splitext(file.filename)[1].lower()
+    if ext not in [".jpg", ".jpeg", ".png", ".webp"]:
+        ext = ".jpg"
+
+    filename = f"person_{uuid.uuid4().hex[:12]}{ext}"
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    upload_dir = os.path.join(base_dir, "ai_tests", "uploads")
+    os.makedirs(upload_dir, exist_ok=True)
+    file_path = os.path.join(upload_dir, filename)
+
+    with open(file_path, "wb") as f:
+        f.write(content)
+
+    return {
+        "photo_url": f"/static/uploads/{filename}",
+        "filename": filename
+    }
+

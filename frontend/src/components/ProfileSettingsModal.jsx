@@ -270,7 +270,10 @@ function ProfilePhotoPicker({ value, onChange, label = 'Patient Avatar Photo' })
                 )}
               </label>
               {uploadError && (
-                <p className="text-[11px] text-red-600 font-medium">{uploadError}</p>
+                <div className="flex items-start gap-1.5 p-2 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-red-500 mt-0.5" />
+                  <span>{uploadError}</span>
+                </div>
               )}
             </div>
           )}

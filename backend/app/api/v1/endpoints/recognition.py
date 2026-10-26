@@ -23,6 +23,7 @@ from PIL import Image
 
 from app.services.memento_recognition import SUPPORTED_EXTENSIONS, UPLOADS_DIR
 from app.services.recognition_engine import get_engine
+from app.services.face_detector import assert_face_detected
 
 logger = logging.getLogger(__name__)
 
@@ -112,6 +113,12 @@ async def upload_and_process(files: list[UploadFile] = File(...)):
 
     for upload in files:
         try:
+            content = await upload.read()
+            assert_face_detected(
+                content,
+                error_message=f"No face detected in '{upload.filename or 'uploaded photo'}'. Please upload photos with visible faces."
+            )
+            await upload.seek(0)
             path = _save_upload(upload)
             saved_paths.append(path)
         except HTTPException:

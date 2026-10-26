@@ -32,7 +32,18 @@ class PatientProfileBase(BaseModel):
     enabled_features: Optional[str] = None
 
 class PatientProfileCreate(PatientProfileBase):
+    caregiver_pin: str
     is_active: Optional[bool] = False
+
+class CaregiverPinVerify(BaseModel):
+    pin: str
+
+class CaregiverPinSetup(BaseModel):
+    new_pin: str
+
+class CaregiverPinChange(BaseModel):
+    current_pin: str
+    new_pin: str
 
 class PatientProfileUpdate(BaseModel):
     full_name: Optional[str] = None
@@ -75,6 +86,7 @@ class OrientationResponse(BaseModel):
     diagnosis_stage: Optional[str] = None
     is_active: Optional[bool] = False
     enabled_features: Optional[str] = None
+    caregiver_pin_configured: bool = False
     date_display: str
     time_display: str
     day_of_week: str

@@ -81,8 +81,11 @@ class CalendarEventBase(BaseModel):
     is_all_day: Optional[bool] = False
     is_routine: Optional[bool] = False # True for date-specific routines
     is_note: Optional[bool] = False    # True for date-associated notes
+    is_annual: Optional[bool] = False  # True for events that repeat every year
     category: Optional[str] = "appointments"
     location: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     linked_person_id: Optional[int] = None
     reminder_enabled: Optional[bool] = False
     reminder_minutes_before: Optional[int] = 15
@@ -101,8 +104,11 @@ class CalendarEventUpdate(BaseModel):
     is_all_day: Optional[bool] = None
     is_routine: Optional[bool] = None
     is_note: Optional[bool] = None
+    is_annual: Optional[bool] = None
     category: Optional[str] = None
     location: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     linked_person_id: Optional[int] = None
     reminder_enabled: Optional[bool] = None
     reminder_minutes_before: Optional[int] = None
@@ -133,9 +139,13 @@ class ScheduleItemResponse(BaseModel):
     end_time: Optional[str] = None
     duration_minutes: Optional[int] = 30
     is_all_day: bool = False
+    is_annual: bool = False
     description: Optional[str] = None
     category: str = "general"
     location: Optional[str] = None
+    created_by: Optional[str] = "caregiver"
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     completed: bool = False
     is_overridden: bool = False
     original_title: Optional[str] = None

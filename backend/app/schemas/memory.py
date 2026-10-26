@@ -9,6 +9,8 @@ class MemoryBase(BaseModel):
     date_occurred: Optional[str] = None
     era: Optional[str] = None
     location: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     category: Optional[str] = None
     image_url: Optional[str] = None
     audio_url: Optional[str] = None

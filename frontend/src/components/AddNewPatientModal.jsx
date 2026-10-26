@@ -14,22 +14,44 @@ import {
   Camera,
   Home,
   UserCheck,
+  AlertCircle,
+  Loader2,
+  CalendarDays,
 } from 'lucide-react';
 import { createProfile, uploadProfileAvatar } from '../services/api';
+import PinCodeInput from './PinCodeInput';
+
+function calculateAge(dateOfBirth) {
+  if (!dateOfBirth) return '';
+  const birthDate = new Date(`${dateOfBirth}T00:00:00`);
+  const today = new Date();
+  if (Number.isNaN(birthDate.getTime()) || birthDate > today) return '';
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const monthDifference = today.getMonth() - birthDate.getMonth();
+  if (monthDifference < 0 || (monthDifference === 0 && today.getDate() < birthDate.getDate())) age -= 1;
+  return age >= 0 ? age : '';
+}
+
+function localTodayIso() {
+  const today = new Date();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${today.getFullYear()}-${month}-${day}`;
+}
 
 export default function AddNewPatientModal({
   isOpen,
   onClose,
   onPatientCreated,
 }) {
-  const [currentStep, setCurrentStep] = useState(1); // 1: Identity, 2: Living, 3: Photo & Caregiver
+  const [currentStep, setCurrentStep] = useState(1); // 1: Identity, 2: Living, 3: Photo & Caregiver, 4: PIN
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   // Form Fields
   const [fullName, setFullName] = useState('');
   const [preferredName, setPreferredName] = useState('');
-  const [age, setAge] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
   const [gender, setGender] = useState('Prefer not to say');
 
   const [homeAddress, setHomeAddress] = useState('');
@@ -39,26 +61,53 @@ export default function AddNewPatientModal({
   // Photo
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState('');
+  const [uploadedAvatarUrl, setUploadedAvatarUrl] = useState('');
+  const [isValidatingPhoto, setIsValidatingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState('');
 
   // Caregiver / Emergency Contact
   const [emergencyName, setEmergencyName] = useState('');
   const [emergencyPhone, setEmergencyPhone] = useState('');
   const [emergencyRelation, setEmergencyRelation] = useState('');
   const [caregiverNote, setCaregiverNote] = useState('');
+  const [caregiverPin, setCaregiverPin] = useState('');
+  const [confirmCaregiverPin, setConfirmCaregiverPin] = useState('');
+  const age = calculateAge(dateOfBirth);
 
   if (!isOpen) return null;
 
-  const handlePhotoSelect = (e) => {
+  const handlePhotoSelect = async (e) => {
     const file = e.target.files?.[0];
-    if (file) {
+    if (!file) return;
+
+    setPhotoError('');
+    setIsValidatingPhoto(true);
+
+    try {
+      const res = await uploadProfileAvatar(file);
+      setUploadedAvatarUrl(res?.image_url || '');
       setPhotoFile(file);
       setPhotoPreview(URL.createObjectURL(file));
+    } catch (err) {
+      console.error('Face verification failed:', err);
+      const detail =
+        err?.response?.data?.detail ||
+        'No face detected in the photo. Please upload a clear photo showing the patient\'s face.';
+      setPhotoError(detail);
+      setPhotoFile(null);
+      setPhotoPreview('');
+      setUploadedAvatarUrl('');
+      if (e.target) e.target.value = '';
+    } finally {
+      setIsValidatingPhoto(false);
     }
   };
 
   const handleClearPhoto = () => {
     setPhotoFile(null);
     setPhotoPreview('');
+    setUploadedAvatarUrl('');
+    setPhotoError('');
   };
 
   const handleNextFromStep1 = (e) => {
@@ -79,17 +128,30 @@ export default function AddNewPatientModal({
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
+    if (caregiverPin.length !== 4) {
+      setErrorMsg('Please create a 4-digit caregiver PIN.');
+      return;
+    }
+    if (caregiverPin !== confirmCaregiverPin) {
+      setErrorMsg('The caregiver PINs do not match.');
+      return;
+    }
     setIsSubmitting(true);
     setErrorMsg('');
 
     try {
-      let avatarUrl = '';
-      if (photoFile) {
+      let avatarUrl = uploadedAvatarUrl;
+      if (!avatarUrl && photoFile) {
         try {
           const uploadRes = await uploadProfileAvatar(photoFile);
           avatarUrl = uploadRes?.image_url || '';
         } catch (uploadErr) {
-          console.warn('Avatar upload failed, proceeding without photo:', uploadErr);
+          const detail =
+            uploadErr?.response?.data?.detail ||
+            'No face detected in the photo. Please upload a clear photo showing the patient\'s face.';
+          setErrorMsg(detail);
+          setIsSubmitting(false);
+          return;
         }
       }
 
@@ -97,7 +159,8 @@ export default function AddNewPatientModal({
         full_name: fullName.trim(),
         preferred_name: preferredName.trim() || fullName.trim().split(' ')[0],
         gender: gender || null,
-        age: age ? parseInt(age, 10) : null,
+        date_of_birth: dateOfBirth || null,
+        age: age === '' ? null : age,
         home_address: homeAddress.trim() || null,
         room_details: roomDetails.trim() || null,
         diagnosis_stage: diagnosisStage || 'Cognitive Support',
@@ -106,6 +169,7 @@ export default function AddNewPatientModal({
         emergency_contact_phone: emergencyPhone.trim() || null,
         emergency_contact_relation: emergencyRelation.trim() || null,
         caregiver_note: caregiverNote.trim() || null,
+        caregiver_pin: caregiverPin,
         is_active: true,
       };
 
@@ -115,7 +179,7 @@ export default function AddNewPatientModal({
       setCurrentStep(1);
       setFullName('');
       setPreferredName('');
-      setAge('');
+      setDateOfBirth('');
       setGender('Prefer not to say');
       setHomeAddress('');
       setRoomDetails('');
@@ -125,6 +189,8 @@ export default function AddNewPatientModal({
       setEmergencyPhone('');
       setEmergencyRelation('');
       setCaregiverNote('');
+      setCaregiverPin('');
+      setConfirmCaregiverPin('');
 
       if (onPatientCreated) {
         await onPatientCreated(newProfile);
@@ -160,7 +226,7 @@ export default function AddNewPatientModal({
                 Add New Patient Profile
               </h2>
               <p className="text-xs text-white/90 font-medium">
-                Step {currentStep} of 3: {currentStep === 1 ? 'Personal Identity' : currentStep === 2 ? 'Living & Home Details' : 'Photo & Caregiver (Optional)'}
+                Step {currentStep} of 4: {currentStep === 1 ? 'Personal Identity' : currentStep === 2 ? 'Living & Home Details' : currentStep === 3 ? 'Photo & Caregiver' : 'Caregiver PIN'}
               </p>
             </div>
           </div>
@@ -179,7 +245,7 @@ export default function AddNewPatientModal({
         <div className="h-1.5 w-full bg-[#EAEAEC]">
           <div
             className="h-full bg-[#89BE88] transition-all duration-300"
-            style={{ width: `${(currentStep / 3) * 100}%` }}
+            style={{ width: `${(currentStep / 4) * 100}%` }}
           />
         </div>
 
@@ -192,7 +258,7 @@ export default function AddNewPatientModal({
             </div>
           )}
 
-          {/* WINDOW 1: Name, Age & Gender */}
+          {/* WINDOW 1: Name, Birthdate & Gender */}
           {currentStep === 1 && (
             <form onSubmit={handleNextFromStep1} className="space-y-4 sm:space-y-5">
               <div className="bg-[#F7F7F5] rounded-2xl p-4 border border-[#EAEAEC]/70">
@@ -218,38 +284,37 @@ export default function AddNewPatientModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                 <div>
                   <label className="block text-xs font-extrabold text-[#37384F] mb-1.5">
-                    Preferred Name / Nickname
+                    Preferred Name
                   </label>
                   <input
                     type="text"
                     value={preferredName}
                     onChange={(e) => setPreferredName(e.target.value)}
-                    placeholder="e.g. Artie (Optional)"
+                    placeholder="e.g. Artie"
                     className="w-full px-4 py-3 rounded-2xl border border-[#EAEAEC] bg-white text-sm text-[#37384F] focus:border-[#89BE88] focus:ring-2 focus:ring-[#89BE88]/20 outline-none transition"
                   />
                   <p className="text-[11px] text-[#9AA5B5] mt-1 font-medium">
-                    What Memento should call you
+                    Name Memento should use. Leave blank to use the patient's first name.
                   </p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-extrabold text-[#37384F] mb-1.5">
-                    Age
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="125"
-                    value={age}
-                    onChange={(e) => setAge(e.target.value)}
-                    placeholder="e.g. 74"
-                    className="w-full px-4 py-3 rounded-2xl border border-[#EAEAEC] bg-white text-sm text-[#37384F] focus:border-[#89BE88] focus:ring-2 focus:ring-[#89BE88]/20 outline-none transition"
-                  />
+                  <label className="block text-xs font-extrabold text-[#37384F] mb-1.5">Birthdate</label>
+                  <div className="relative">
+                    <CalendarDays className="w-4 h-4 text-[#9AA5B5] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="date"
+                      value={dateOfBirth}
+                      max={localTodayIso()}
+                      onChange={(e) => setDateOfBirth(e.target.value)}
+                      className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#EAEAEC] bg-white text-sm text-[#37384F] focus:border-[#89BE88] focus:ring-2 focus:ring-[#89BE88]/20 outline-none transition"
+                    />
+                  </div>
                   <p className="text-[11px] text-[#9AA5B5] mt-1 font-medium">
-                    In years (Optional)
+                    {age === '' ? 'Age will be calculated from the birthdate' : `Age: ${age}`}
                   </p>
                 </div>
               </div>
@@ -416,25 +481,51 @@ export default function AddNewPatientModal({
                     </div>
                   )}
 
-                  <div className="flex-1">
-                    <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-[#EAEAEC] hover:border-[#89BE88] text-xs font-bold text-[#37384F] cursor-pointer shadow-xs transition">
-                      <Upload className="w-3.5 h-3.5 text-[#89BE88]" />
-                      <span>{photoPreview ? 'Change Photo' : 'Upload From Device'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handlePhotoSelect}
-                        className="hidden"
-                      />
-                    </label>
-                    {photoPreview && (
-                      <button
-                        type="button"
-                        onClick={handleClearPhoto}
-                        className="ml-2 text-xs font-bold text-rose-600 hover:underline"
-                      >
-                        Skip Photo
-                      </button>
+                  <div className="flex-1 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-[#EAEAEC] hover:border-[#89BE88] text-xs font-bold text-[#37384F] cursor-pointer shadow-xs transition">
+                        {isValidatingPhoto ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#89BE88]" />
+                            <span>Verifying Face...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="w-3.5 h-3.5 text-[#89BE88]" />
+                            <span>{photoPreview ? 'Change Photo' : 'Upload From Device'}</span>
+                          </>
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={isValidatingPhoto}
+                          onChange={handlePhotoSelect}
+                          className="hidden"
+                        />
+                      </label>
+                      {photoPreview && (
+                        <button
+                          type="button"
+                          onClick={handleClearPhoto}
+                          className="text-xs font-bold text-rose-600 hover:underline"
+                        >
+                          Skip Photo
+                        </button>
+                      )}
+                    </div>
+
+                    {photoError && (
+                      <div className="flex items-start gap-1.5 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+                        <AlertCircle className="w-4 h-4 shrink-0 text-red-500 mt-0.5" />
+                        <span>{photoError}</span>
+                      </div>
+                    )}
+
+                    {uploadedAvatarUrl && !photoError && (
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700">
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Face verified & ready</span>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -529,23 +620,68 @@ export default function AddNewPatientModal({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    disabled={isSubmitting}
-                    onClick={handleSubmit}
-                    className="px-6 py-3 rounded-2xl bg-[#89BE88] hover:bg-[#7BAF7A] text-white font-extrabold text-xs shadow-md transition flex items-center gap-2 active:scale-95 disabled:opacity-50"
+                    onClick={() => {
+                      setErrorMsg('');
+                      setCurrentStep(4);
+                    }}
+                    className="px-6 py-3 rounded-2xl bg-[#89BE88] hover:bg-[#7BAF7A] text-white font-extrabold text-xs shadow-md transition flex items-center gap-2 active:scale-95"
                   >
-                    {isSubmitting ? (
-                      <>
-                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        <span>Creating Profile...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Check className="w-4 h-4" />
-                        <span>Complete Setup & Enter Memento</span>
-                      </>
-                    )}
+                    <ArrowRight className="w-4 h-4" />
+                    <span>Next: Caregiver PIN</span>
                   </button>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* WINDOW 4: Caregiver PIN */}
+          {currentStep === 4 && (
+            <div className="space-y-5">
+              <div className="bg-[#F7F7F5] rounded-2xl p-4 border border-[#EAEAEC]/70">
+                <p className="text-xs text-[#37384F] font-semibold leading-relaxed">
+                  Set a 4-digit PIN to protect access to the Caregiver Portal. You can change it later from the portal.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-[#F4F8F2] border border-[#DDEBDD] space-y-4">
+                <div className="flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-[#5F965E]" />
+                  <span className="text-xs font-extrabold text-[#37384F]">Caregiver Access PIN</span>
+                </div>
+                <div className="space-y-5">
+                  <PinCodeInput label="Create PIN" value={caregiverPin} onChange={setCaregiverPin} autoComplete="new-password" />
+                  <PinCodeInput label="Confirm PIN" value={confirmCaregiverPin} onChange={setConfirmCaregiverPin} autoComplete="new-password" />
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center justify-between">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setCurrentStep(3)}
+                  className="px-5 py-2.5 rounded-2xl bg-[#F7F7F5] border border-[#EAEAEC] hover:bg-white text-[#37384F] font-extrabold text-xs transition flex items-center gap-2"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Back</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={handleSubmit}
+                  className="px-6 py-3 rounded-2xl bg-[#89BE88] hover:bg-[#7BAF7A] text-white font-extrabold text-xs shadow-md transition flex items-center gap-2 active:scale-95 disabled:opacity-50"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span>Creating Profile...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-4 h-4" />
+                      <span>Complete Setup & Enter Memento</span>
+                    </>
+                  )}
+                </button>
               </div>
             </div>
           )}

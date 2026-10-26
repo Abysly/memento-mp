@@ -17,6 +17,7 @@ export default function WelcomeScreen({
   onEnterMemento,
   onOpenAddPatient,
   onRequestCaregiverAccess,
+  onSetCaregiverPin,
 }) {
   const preferredName =
     patientProfile?.preferred_name || patientProfile?.patient_name || patientProfile?.full_name;
@@ -107,17 +108,25 @@ export default function WelcomeScreen({
             </button>
 
             {/* Caregiver Access Link */}
-            {onRequestCaregiverAccess && (
+            {onSetCaregiverPin && !patientProfile?.caregiver_pin_configured ? (
+              <button
+                onClick={onSetCaregiverPin}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#4A7B49] hover:text-[#37384F] transition"
+              >
+                <Shield className="w-3.5 h-3.5 text-[#89BE88]" />
+                <span>Set Caregiver PIN</span>
+              </button>
+            ) : onRequestCaregiverAccess ? (
               <div className="pt-1">
                 <button
                   onClick={onRequestCaregiverAccess}
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-[#9AA5B5] hover:text-[#37384F] transition"
                 >
                   <Shield className="w-3.5 h-3.5 text-[#89BE88]" />
-                  <span>Caregiver Access (PIN 1234)</span>
+                  <span>Caregiver Access</span>
                 </button>
               </div>
-            )}
+            ) : null}
           </div>
         ) : (
           /* Case 2: No Patient Data Exists */

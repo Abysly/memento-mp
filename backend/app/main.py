@@ -57,6 +57,29 @@ def run_migrations():
                     cursor.execute("ALTER TABLE patient_profile ADD COLUMN is_active BOOLEAN DEFAULT 1")
                 if "enabled_features" not in profile_cols:
                     cursor.execute("ALTER TABLE patient_profile ADD COLUMN enabled_features TEXT DEFAULT '{\"today\":true,\"memories\":true,\"people\":true,\"journey\":true,\"scanner\":true,\"companion\":true,\"games\":true,\"addMemory\":true,\"voice\":true,\"reassurance\":true}'")
+                if "caregiver_pin_salt" not in profile_cols:
+                    cursor.execute("ALTER TABLE patient_profile ADD COLUMN caregiver_pin_salt VARCHAR(64)")
+                if "caregiver_pin_hash" not in profile_cols:
+                    cursor.execute("ALTER TABLE patient_profile ADD COLUMN caregiver_pin_hash VARCHAR(128)")
+
+            # Migrate calendar event columns
+            cursor.execute("PRAGMA table_info(calendar_events)")
+            calendar_cols = [row[1] for row in cursor.fetchall()]
+            if calendar_cols and "is_annual" not in calendar_cols:
+                cursor.execute("ALTER TABLE calendar_events ADD COLUMN is_annual BOOLEAN DEFAULT 0")
+            if calendar_cols and "latitude" not in calendar_cols:
+                cursor.execute("ALTER TABLE calendar_events ADD COLUMN latitude FLOAT")
+            if calendar_cols and "longitude" not in calendar_cols:
+                cursor.execute("ALTER TABLE calendar_events ADD COLUMN longitude FLOAT")
+            if calendar_cols and "created_by" not in calendar_cols:
+                cursor.execute("ALTER TABLE calendar_events ADD COLUMN created_by VARCHAR(50) DEFAULT 'caregiver'")
+
+            cursor.execute("PRAGMA table_info(memories)")
+            memory_cols = [row[1] for row in cursor.fetchall()]
+            if memory_cols and "latitude" not in memory_cols:
+                cursor.execute("ALTER TABLE memories ADD COLUMN latitude FLOAT")
+            if memory_cols and "longitude" not in memory_cols:
+                cursor.execute("ALTER TABLE memories ADD COLUMN longitude FLOAT")
 
             # Migrate medications columns
             cursor.execute("PRAGMA table_info(medications)")

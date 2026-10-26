@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import CoordinatePicker from './CoordinatePicker';
 import {
   Upload,
   Sparkles,
@@ -17,6 +18,7 @@ import {
   ShieldAlert,
   X,
   RefreshCw,
+  KeyRound,
 } from 'lucide-react';
 import {
   uploadMemoryPhoto,
@@ -24,6 +26,7 @@ import {
   createMemory,
   deleteMemory,
   createPerson,
+  uploadPersonPhoto,
   formatImageUrl,
   resetPatientData,
 } from '../services/api';
@@ -31,6 +34,7 @@ import CaregiverMedicationTab from './CaregiverMedicationTab';
 import RoutineCalendar from './RoutineCalendar';
 import PhotoReviewWorkflow from './PhotoReviewWorkflow';
 import { calculateAgeFromDob } from './ProfileSettingsModal';
+import CaregiverPinSettingsModal from './CaregiverPinSettingsModal';
 
 export default function CaregiverPortal({
   memories = [],
@@ -40,9 +44,11 @@ export default function CaregiverPortal({
   onSwitchToPatientView,
   onOpenProfileSettings,
   onOpenAddPatient,
+  onOpenLocation,
 }) {
   const patientName = orientation?.preferred_name || orientation?.patient_name || (orientation?.id ? 'Patient' : 'No Patient Selected');
   const [activeSubTab, setActiveSubTab] = useState('upload'); // 'upload', 'manage', 'people', 'medications'
+  const [isPinSettingsOpen, setIsPinSettingsOpen] = useState(false);
 
   // Form states for memory upload
   const [title, setTitle] = useState('');
@@ -54,6 +60,8 @@ export default function CaregiverPortal({
   const [timeAnchor, setTimeAnchor] = useState('This Week & Recent Days');
   const [dateOccurred, setDateOccurred] = useState('');
   const [location, setLocation] = useState('');
+  const [latitude, setLatitude] = useState(null);
+  const [longitude, setLongitude] = useState(null);
   const [category, setCategory] = useState('Family');
   const [anecdote, setAnecdote] = useState('');
   const [aiStory, setAiStory] = useState('');
@@ -72,7 +80,34 @@ export default function CaregiverPortal({
   const [newPersonMemories, setNewPersonMemories] = useState('');
   const [newPersonPhone, setNewPersonPhone] = useState('');
   const [newPersonPhoto, setNewPersonPhoto] = useState('');
+  const [personPhotoLoading, setPersonPhotoLoading] = useState(false);
+  const [personPhotoError, setPersonPhotoError] = useState('');
   const [personSaveSuccess, setPersonSaveSuccess] = useState('');
+
+  const handlePersonPhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setPersonPhotoLoading(true);
+    setPersonPhotoError('');
+
+    try {
+      const data = await uploadPersonPhoto(file);
+      if (data?.photo_url) {
+        setNewPersonPhoto(data.photo_url);
+      }
+    } catch (err) {
+      console.error('Person photo upload error:', err);
+      const detail =
+        err?.response?.data?.detail ||
+        'No face detected in the uploaded photo. Please upload a clear photo showing the person\'s face.';
+      setPersonPhotoError(detail);
+      setNewPersonPhoto('');
+    } finally {
+      setPersonPhotoLoading(false);
+      if (e.target) e.target.value = '';
+    }
+  };
 
   // Reset Patient Data Modal State
   const [showResetModal, setShowResetModal] = useState(false);
@@ -142,6 +177,10 @@ export default function CaregiverPortal({
         if (uploadRes.exif.location && !location) {
           setLocation(uploadRes.exif.location);
         }
+        if (uploadRes.exif.latitude != null && uploadRes.exif.longitude != null) {
+          setLatitude(uploadRes.exif.latitude);
+          setLongitude(uploadRes.exif.longitude);
+        }
       }
     } catch (err) {
       console.error('Error uploading photo:', err);
@@ -162,6 +201,8 @@ export default function CaregiverPortal({
         title,
         tagged_people: taggedPeople,
         location,
+        latitude,
+        longitude,
         date_occurred: dateOccurred,
         category,
         anecdote,
@@ -205,6 +246,8 @@ export default function CaregiverPortal({
       setTaggedPeople('');
       setDateOccurred('');
       setLocation('');
+      setLatitude(null);
+      setLongitude(null);
       setAnecdote('');
       setAiStory('');
 
@@ -278,6 +321,15 @@ export default function CaregiverPortal({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
+          {orientation?.id && (
+            <button
+              onClick={() => setIsPinSettingsOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-[#F4F8F2] hover:bg-[#EAF3E8] border border-[#DDEBDD] text-[#4A7B49] font-bold text-xs transition flex items-center gap-1.5"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>Change PIN</span>
+            </button>
+          )}
           {orientation?.id ? (
             onOpenProfileSettings && (
               <button
@@ -535,6 +587,7 @@ export default function CaregiverPortal({
                       placeholder="e.g. August 2026 or Summer 1994"
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm"
                     />
+                    <CoordinatePicker latitude={latitude} longitude={longitude} onChange={(lat, lng) => { setLatitude(lat); setLongitude(lng); }} />
                   </div>
                 </div>
 
@@ -792,15 +845,58 @@ export default function CaregiverPortal({
 
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                Photo URL
+                Portrait Photo
               </label>
-              <input
-                type="text"
-                value={newPersonPhoto}
-                onChange={(e) => setNewPersonPhoto(e.target.value)}
-                placeholder="https://... or /static/..."
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 text-sm"
-              />
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  {newPersonPhoto && (
+                    <div className="w-10 h-10 rounded-xl overflow-hidden border border-[#89BE88] shrink-0 bg-white shadow-xs">
+                      <img
+                        src={formatImageUrl(newPersonPhoto)}
+                        alt="Portrait Preview"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+                  <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 hover:border-[#89BE88] text-xs font-bold text-slate-700 cursor-pointer transition">
+                    {personPhotoLoading ? (
+                      <>
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#89BE88]" />
+                        <span>Verifying Face...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-3.5 h-3.5 text-[#89BE88]" />
+                        <span>{newPersonPhoto ? 'Change Photo' : 'Upload Face Photo'}</span>
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={personPhotoLoading}
+                      onChange={handlePersonPhotoUpload}
+                      className="hidden"
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    value={newPersonPhoto}
+                    onChange={(e) => {
+                      setNewPersonPhoto(e.target.value);
+                      setPersonPhotoError('');
+                    }}
+                    placeholder="or paste image URL"
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 text-xs"
+                  />
+                </div>
+
+                {personPhotoError && (
+                  <div className="flex items-start gap-1.5 p-2 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-red-500 mt-0.5" />
+                    <span>{personPhotoError}</span>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="sm:col-span-2 flex justify-end pt-2">
@@ -828,6 +924,7 @@ export default function CaregiverPortal({
         <RoutineCalendar
           patientName={patientName}
           mode="caregiver"
+          onOpenLocation={onOpenLocation}
         />
       )}
 
@@ -941,6 +1038,10 @@ export default function CaregiverPortal({
           </div>
         </div>
       )}
+      <CaregiverPinSettingsModal
+        isOpen={isPinSettingsOpen}
+        onClose={() => setIsPinSettingsOpen(false)}
+      />
     </div>
   );
 }

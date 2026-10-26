@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Search,
   MapPin,
@@ -26,11 +26,17 @@ export default function MemoryTimeline({
   setSearchQuery,
   onOpenAddModal,
   voiceEnabled = true,
+  focusMemoryId,
 }) {
   const [activeStoryMemory, setActiveStoryMemory] = useState(null);
   const [speakingMemoryId, setSpeakingMemoryId] = useState(null);
   const [playingAudioMemoryId, setPlayingAudioMemoryId] = useState(null);
   const currentAudioElementRef = useRef(null);
+  useEffect(() => {
+    if (!focusMemoryId) return;
+    const memory = memories.find((item) => Number(item.id) === Number(focusMemoryId));
+    if (memory) handleOpenStory(memory);
+  }, [focusMemoryId, memories]);
 
   const categories = ['All', 'Family', 'Travel', 'Milestones', 'Daily Joy'];
 

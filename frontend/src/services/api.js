@@ -80,6 +80,15 @@ export const deletePerson = async (id) => {
   return response.data;
 };
 
+export const uploadPersonPhoto = async (file) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await API.post('/people/upload-photo', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+};
+
 // --- Daily Orientation & Patient Profiles ---
 export const getOrientation = async () => {
   const response = await API.get('/orientation/');
@@ -93,6 +102,24 @@ export const getProfiles = async () => {
 
 export const createProfile = async (profileData) => {
   const response = await API.post('/orientation/profiles', profileData);
+  return response.data;
+};
+
+export const verifyCaregiverPin = async (pin) => {
+  const response = await API.post('/orientation/caregiver-pin/verify', { pin });
+  return response.data;
+};
+
+export const setupCaregiverPin = async (newPin) => {
+  const response = await API.post('/orientation/caregiver-pin/setup', { new_pin: newPin });
+  return response.data;
+};
+
+export const changeCaregiverPin = async (currentPin, newPin) => {
+  const response = await API.post('/orientation/caregiver-pin/change', {
+    current_pin: currentPin,
+    new_pin: newPin,
+  });
   return response.data;
 };
 
@@ -199,6 +226,9 @@ export const clearLocationHistory = async (date = 'today') => {
   const response = await API.delete('/locations/history', { params: { date } });
   return response.data;
 };
+
+export const getLocationMarkers = async () => (await API.get('/locations/markers')).data;
+export const clearLocationMarker = async (sourceType, sourceId) => (await API.delete(`/locations/markers/${sourceType}/${sourceId}`)).data;
 
 // --- Medications ---
 export const getTodayMedications = async () => {

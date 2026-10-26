@@ -7,6 +7,8 @@ from sqlalchemy import func
 
 from app.core.database import get_db
 from app.models.location import Location, Geofence
+from app.models.calendar import CalendarEvent
+from app.models.memory import Memory
 from app.schemas.location import (
     LocationCreate,
     LocationResponse,
@@ -18,6 +20,30 @@ from app.schemas.location import (
 )
 
 router = APIRouter(prefix="/locations", tags=["locations"])
+
+@router.get("/markers")
+def get_saved_markers(db: Session = Depends(get_db)):
+    """Return map pins attached to calendar events and memories."""
+    markers = []
+    for event in db.query(CalendarEvent).filter(CalendarEvent.latitude.isnot(None), CalendarEvent.longitude.isnot(None)).all():
+        markers.append({"source_type": "event", "id": event.id, "title": event.title, "location": event.location, "latitude": event.latitude, "longitude": event.longitude, "event_date": event.event_date})
+    for memory in db.query(Memory).filter(Memory.latitude.isnot(None), Memory.longitude.isnot(None)).all():
+        markers.append({"source_type": "memory", "id": memory.id, "title": memory.title, "location": memory.location, "latitude": memory.latitude, "longitude": memory.longitude, "date_occurred": memory.date_occurred})
+    return markers
+
+@router.delete("/markers/{source_type}/{source_id}")
+def delete_saved_marker(source_type: str, source_id: int, db: Session = Depends(get_db)):
+    """Remove a map pin while keeping its event or memory."""
+    model = CalendarEvent if source_type == "event" else Memory if source_type == "memory" else None
+    if model is None:
+        raise HTTPException(status_code=400, detail="Marker type must be event or memory")
+    record = db.query(model).filter(model.id == source_id).first()
+    if not record:
+        raise HTTPException(status_code=404, detail="Linked record not found")
+    record.latitude = None
+    record.longitude = None
+    db.commit()
+    return {"status": "deleted", "source_type": source_type, "id": source_id}
 
 # Default Home coordinates: Maplewood Cottage, Seattle, WA
 DEFAULT_HOME_LAT = 47.6205

@@ -84,9 +84,11 @@ export default function FaceScanner({ onNavigateToPerson }) {
       }
     } catch (err) {
       console.error('Face recognition error:', err);
-      setErrorMessage(
-        'Could not process face recognition. Please try another photo or ensure the face is visible.'
-      );
+      const detail =
+        err?.response?.data?.detail ||
+        'No face detected in the photo. Please upload a clear photo showing a face.';
+      setErrorMessage(detail);
+      setScanResult(null);
     } finally {
       setIsLoading(false);
     }

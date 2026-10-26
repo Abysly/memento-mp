@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Sun,
   Moon,
@@ -17,8 +17,9 @@ import {
   MapPin,
   ChevronRight,
   MoreVertical,
+  FileText,
 } from 'lucide-react';
-import { toggleRoutine, formatImageUrl } from '../services/api';
+import { toggleRoutine, formatImageUrl, getMergedSchedule } from '../services/api';
 import { speakText, stopSpeech } from '../utils/speech';
 import MedicationTracker from './MedicationTracker';
 
@@ -32,6 +33,17 @@ export default function OrientationBoard({
   voiceEnabled,
 }) {
   const [isReadingNote, setIsReadingNote] = useState(false);
+  const [todayNotes, setTodayNotes] = useState([]);
+
+  useEffect(() => {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    let active = true;
+    getMergedSchedule(today)
+      .then((schedule) => { if (active) setTodayNotes(schedule?.notes || []); })
+      .catch((err) => console.error('Could not load today\'s calendar notes:', err));
+    return () => { active = false; };
+  }, [orientation?.id]);
 
   const handleToggle = async (routineId) => {
     try {
@@ -340,6 +352,25 @@ export default function OrientationBoard({
               <div className="text-center py-8 text-[#9AA5B5] text-xs">
                 No routine activities scheduled yet for today.
               </div>
+            )}
+          </div>
+
+          <div className="mt-5 border-t border-[#EAEAEC] pt-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h4 className="flex items-center gap-2 text-sm font-bold text-[#37384F]"><FileText className="h-4 w-4 text-[#89BE88]" />Notes for today</h4>
+              <button onClick={() => onNavigateTab('calendar')} className="text-xs font-bold text-[#89BE88] hover:underline">Calendar</button>
+            </div>
+            {todayNotes.length ? (
+              <div className="space-y-2">
+                {todayNotes.map((note) => (
+                  <div key={note.id} className="rounded-xl border border-[#EAEAEC] bg-[#F7F7F5] px-3.5 py-3">
+                    <p className="text-sm font-semibold text-[#37384F]">{note.title}</p>
+                    {note.description && <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-[#6B7280]">{note.description}</p>}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-[#9AA5B5]">No calendar notes for today.</p>
             )}
           </div>
         </div>

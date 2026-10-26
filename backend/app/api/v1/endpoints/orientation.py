@@ -1,5 +1,8 @@
 import os
 import uuid
+import hashlib
+import hmac
+import secrets
 from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy.orm import Session
@@ -20,6 +23,9 @@ from app.schemas.orientation import (
     PatientProfileCreate,
     PatientProfileUpdate,
     PatientProfileResponse,
+    CaregiverPinVerify,
+    CaregiverPinSetup,
+    CaregiverPinChange,
 )
 
 def calculate_age_from_dob(dob_str: Optional[str]) -> Optional[int]:
@@ -35,6 +41,56 @@ def calculate_age_from_dob(dob_str: Optional[str]) -> Optional[int]:
         return None
 
 router = APIRouter(prefix="/orientation", tags=["orientation"])
+
+def _pin_hash(pin: str, salt: str) -> str:
+    return hashlib.pbkdf2_hmac("sha256", pin.encode("utf-8"), bytes.fromhex(salt), 240_000).hex()
+
+def _valid_pin(pin: str) -> bool:
+    return len(pin) == 4 and pin.isdigit()
+
+def _pin_matches(profile: PatientProfile, pin: str) -> bool:
+    if not _valid_pin(pin):
+        return False
+    if not profile.caregiver_pin_salt or not profile.caregiver_pin_hash:
+        return False
+    return hmac.compare_digest(_pin_hash(pin, profile.caregiver_pin_salt), profile.caregiver_pin_hash)
+
+def _active_profile_or_404(db: Session) -> PatientProfile:
+    profile = db.query(PatientProfile).filter(PatientProfile.is_active == True).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Patient profile not found")
+    return profile
+
+@router.post("/caregiver-pin/verify")
+def verify_caregiver_pin(request: CaregiverPinVerify, db: Session = Depends(get_db)):
+    profile = _active_profile_or_404(db)
+    return {"valid": _pin_matches(profile, request.pin)}
+
+@router.post("/caregiver-pin/setup")
+def setup_caregiver_pin(request: CaregiverPinSetup, db: Session = Depends(get_db)):
+    profile = _active_profile_or_404(db)
+    if profile.caregiver_pin_hash:
+        raise HTTPException(status_code=409, detail="Caregiver PIN is already configured")
+    if not _valid_pin(request.new_pin):
+        raise HTTPException(status_code=422, detail="PIN must contain exactly 4 digits")
+    salt = secrets.token_bytes(16).hex()
+    profile.caregiver_pin_salt = salt
+    profile.caregiver_pin_hash = _pin_hash(request.new_pin, salt)
+    db.commit()
+    return {"success": True}
+
+@router.post("/caregiver-pin/change")
+def change_caregiver_pin(request: CaregiverPinChange, db: Session = Depends(get_db)):
+    profile = _active_profile_or_404(db)
+    if not _pin_matches(profile, request.current_pin):
+        raise HTTPException(status_code=400, detail="Current PIN is incorrect")
+    if not _valid_pin(request.new_pin):
+        raise HTTPException(status_code=422, detail="New PIN must contain exactly 4 digits")
+    salt = secrets.token_bytes(16).hex()
+    profile.caregiver_pin_salt = salt
+    profile.caregiver_pin_hash = _pin_hash(request.new_pin, salt)
+    db.commit()
+    return {"success": True}
 
 def get_time_of_day(hour: int) -> str:
     if 5 <= hour < 12:
@@ -77,6 +133,7 @@ def get_orientation(db: Session = Depends(get_db)):
             "diagnosis_stage": None,
             "is_active": False,
             "enabled_features": None,
+            "caregiver_pin_configured": False,
             "date_display": now.strftime("%A, %B %d, %Y"),
             "time_display": now.strftime("%I:%M %p"),
             "day_of_week": now.strftime("%A"),
@@ -101,6 +158,7 @@ def get_orientation(db: Session = Depends(get_db)):
         "diagnosis_stage": profile.diagnosis_stage,
         "is_active": profile.is_active,
         "enabled_features": profile.enabled_features,
+        "caregiver_pin_configured": bool(profile.caregiver_pin_hash),
         "date_display": now.strftime("%A, %B %d, %Y"),
         "time_display": now.strftime("%I:%M %p"),
         "day_of_week": now.strftime("%A"),
@@ -117,12 +175,16 @@ def get_profiles(db: Session = Depends(get_db)):
 
 @router.post("/profiles", response_model=PatientProfileResponse)
 def create_profile(profile_in: PatientProfileCreate, db: Session = Depends(get_db)):
+    if not _valid_pin(profile_in.caregiver_pin):
+        raise HTTPException(status_code=422, detail="Caregiver PIN must contain exactly 4 digits")
+
     # Clear any previous profiles to enforce single patient paradigm
     db.query(PatientProfile).delete()
     db.commit()
 
     computed_age = profile_in.age if profile_in.age is not None else calculate_age_from_dob(profile_in.date_of_birth)
     preferred_name = profile_in.preferred_name or (profile_in.full_name.split()[0] if profile_in.full_name else "Friend")
+    pin_salt = secrets.token_bytes(16).hex()
 
     profile = PatientProfile(
         id=1,
@@ -139,10 +201,28 @@ def create_profile(profile_in: PatientProfileCreate, db: Session = Depends(get_d
         caregiver_note=profile_in.caregiver_note,
         avatar_url=profile_in.avatar_url,
         diagnosis_stage=profile_in.diagnosis_stage or "Cognitive Support",
+        caregiver_pin_salt=pin_salt,
+        caregiver_pin_hash=_pin_hash(profile_in.caregiver_pin, pin_salt),
         is_active=True,
         enabled_features=profile_in.enabled_features or '{"today":true,"memories":true,"people":true,"journey":true,"scanner":true,"companion":true,"games":true,"addMemory":true,"voice":true,"reassurance":true}'
     )
     db.add(profile)
+    db.flush()
+
+    if profile_in.date_of_birth:
+        db.add(
+            CalendarEvent(
+                patient_id=profile.id,
+                title=f"{preferred_name}'s Birthday",
+                description=f"Celebrate {preferred_name}'s birthday.",
+                event_date=profile_in.date_of_birth,
+                is_all_day=True,
+                is_annual=True,
+                category="Family & Social",
+                reminder_enabled=False,
+                created_by="caregiver",
+            )
+        )
 
     # If no routines exist, add gentle starter routines
     if db.query(DailyRoutine).count() == 0:
@@ -231,6 +311,8 @@ def toggle_routine(routine_id: int, db: Session = Depends(get_db)):
     return {"id": routine.id, "completed": routine.completed}
 
 
+from app.services.face_detector import assert_face_detected
+
 UPLOAD_AVATARS_DIR = Path(__file__).resolve().parents[4] / "ai_tests" / "uploads"
 UPLOAD_AVATARS_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -239,6 +321,7 @@ async def upload_avatar(file: UploadFile = File(...)):
     """
     Upload a patient profile avatar/photo from device gallery.
     Saves image to static media storage and returns the image URL.
+    Rejects the upload if no face is detected in the image.
     """
     suffix = Path(file.filename or "avatar.jpg").suffix.lower() or ".jpg"
     allowed = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
@@ -248,10 +331,17 @@ async def upload_avatar(file: UploadFile = File(...)):
             detail=f"Unsupported image type: {suffix}. Allowed: {', '.join(sorted(allowed))}",
         )
 
+    content = await file.read()
+
+    # Reject if no human face is detected in the avatar
+    assert_face_detected(
+        content,
+        error_message="No face detected in the photo. Please upload a clear photo showing the patient's face."
+    )
+
     safe_filename = f"avatar_{uuid.uuid4().hex[:10]}{suffix}"
     dest_path = UPLOAD_AVATARS_DIR / safe_filename
 
-    content = await file.read()
     with open(dest_path, "wb") as f:
         f.write(content)
 

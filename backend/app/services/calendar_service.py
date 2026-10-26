@@ -153,6 +153,7 @@ def get_merged_schedule(db: Session, date_str: str, patient_id: Optional[int] = 
                 is_all_day=False,
                 description=item_desc,
                 category=r.category or "general",
+                created_by=r.created_by or "caregiver",
                 completed=r.completed,
                 is_overridden=(exc is not None and exc.action == "override"),
                 original_title=r.title if (exc and exc.action == "override") else None,
@@ -168,6 +169,17 @@ def get_merged_schedule(db: Session, date_str: str, patient_id: Optional[int] = 
     if patient_id:
         events_query = events_query.filter((CalendarEvent.patient_id == patient_id) | (CalendarEvent.patient_id == None))
     events = events_query.all()
+    event_ids = {event.id for event in events}
+    annual_events_query = db.query(CalendarEvent).filter(CalendarEvent.is_annual == True)
+    if patient_id:
+        annual_events_query = annual_events_query.filter(
+            (CalendarEvent.patient_id == patient_id) | (CalendarEvent.patient_id == None)
+        )
+    events.extend(
+        event
+        for event in annual_events_query.all()
+        if event.id not in event_ids and event.event_date[5:10] == date_str[5:10]
+    )
 
     recurring_count = len(merged_items)
     events_count = 0
@@ -188,9 +200,13 @@ def get_merged_schedule(db: Session, date_str: str, patient_id: Optional[int] = 
                     end_time=ev.end_time,
                     duration_minutes=ev.duration_minutes or 0,
                     is_all_day=ev.is_all_day,
+                    is_annual=ev.is_annual,
                     description=ev.description,
                     category=ev.category or "note",
                     location=ev.location,
+                    created_by=ev.created_by or "caregiver",
+                    latitude=ev.latitude,
+                    longitude=ev.longitude,
                     completed=False,
                     is_overridden=False,
                     original_title=None,
@@ -217,9 +233,13 @@ def get_merged_schedule(db: Session, date_str: str, patient_id: Optional[int] = 
                     end_time=ev.end_time,
                     duration_minutes=ev.duration_minutes or 30,
                     is_all_day=ev.is_all_day,
+                    is_annual=ev.is_annual,
                     description=ev.description,
                     category=ev.category or "appointments",
                     location=ev.location,
+                    created_by=ev.created_by or "caregiver",
+                    latitude=ev.latitude,
+                    longitude=ev.longitude,
                     completed=False,
                     is_overridden=False,
                     original_title=None,

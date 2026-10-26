@@ -2,7 +2,7 @@ import os
 import io
 import base64
 import logging
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 import numpy as np
 import face_recognition
 from sqlalchemy.orm import Session
@@ -69,7 +69,12 @@ class FaceService:
         if not self.is_initialized:
             self.initialize()
 
-        pil_image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+        pil_image = Image.open(io.BytesIO(image_bytes))
+        try:
+            pil_image = ImageOps.exif_transpose(pil_image)
+        except Exception:
+            pass
+        pil_image = pil_image.convert("RGB")
         img_width, img_height = pil_image.size
 
         # Resize for fast processing while maintaining aspect ratio
@@ -85,6 +90,19 @@ class FaceService:
         if not face_locations and len(np_image) > 0:
             # Try once with upsampling
             face_locations = face_recognition.face_locations(np_image, number_of_times_to_upsample=2, model="hog")
+
+        # Fallback rotation check if still not detected
+        if not face_locations and len(np_image) > 0:
+            for angle in (90, 270, 180):
+                rot_pil = pil_image.rotate(angle, expand=True)
+                rot_np = np.array(rot_pil, dtype=np.uint8)
+                rot_locs = face_recognition.face_locations(rot_np, number_of_times_to_upsample=1, model="hog")
+                if rot_locs:
+                    pil_image = rot_pil
+                    np_image = rot_np
+                    img_width, img_height = pil_image.size
+                    face_locations = rot_locs
+                    break
 
         face_encodings = face_recognition.face_encodings(np_image, face_locations)
 

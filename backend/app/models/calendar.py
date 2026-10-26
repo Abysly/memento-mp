@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, Boolean, DateTime, ForeignKey, Index
+from sqlalchemy import Column, Integer, String, Text, Boolean, DateTime, ForeignKey, Index, Float
 from datetime import datetime
 from app.core.database import Base
 
@@ -19,8 +19,11 @@ class CalendarEvent(Base):
     is_all_day = Column(Boolean, default=False)
     is_routine = Column(Boolean, default=False)                   # True if date-specific routine activity
     is_note = Column(Boolean, default=False)                      # True if date-associated note
+    is_annual = Column(Boolean, default=False)                    # True if this event repeats yearly (e.g. birthday)
     category = Column(String(50), default="appointments")         # appointments, family, personal, health, social, note, routine, general
     location = Column(String(255), nullable=True)
+    latitude = Column(Float, nullable=True)
+    longitude = Column(Float, nullable=True)
     linked_person_id = Column(Integer, ForeignKey("people.id"), nullable=True)
     reminder_enabled = Column(Boolean, default=False)
     reminder_minutes_before = Column(Integer, default=15)

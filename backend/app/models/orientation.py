@@ -19,6 +19,8 @@ class PatientProfile(Base):
     caregiver_note = Column(Text, nullable=True)
     avatar_url = Column(String(500), nullable=True)
     diagnosis_stage = Column(String(100), nullable=True, default="Cognitive Support")
+    caregiver_pin_salt = Column(String(64), nullable=True)
+    caregiver_pin_hash = Column(String(128), nullable=True)
     is_active = Column(Boolean, default=True)
     enabled_features = Column(Text, default='{"today":true,"memories":true,"people":true,"journey":true,"scanner":true,"companion":true,"games":true,"addMemory":true,"voice":true,"reassurance":true}')
     created_at = Column(DateTime, default=datetime.utcnow)

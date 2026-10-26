@@ -14,6 +14,7 @@ import CaregiverPortal from './components/CaregiverPortal';
 import ProfileSettingsModal from './components/ProfileSettingsModal';
 import RoutineCalendar from './components/RoutineCalendar';
 import CaregiverPinModal from './components/CaregiverPinModal';
+import CaregiverPinSetupModal from './components/CaregiverPinSetupModal';
 import AddNewPatientModal from './components/AddNewPatientModal';
 import WelcomeScreen from './components/WelcomeScreen';
 import { DEFAULT_FEATURES } from './utils/constants';
@@ -45,6 +46,9 @@ import { stopSpeech } from './utils/speech';
 function App() {
   const [mode, setMode] = useState('patient'); // 'patient' or 'caregiver'
   const [activeTab, setActiveTab] = useState('today');
+  const [focusCalendarDate, setFocusCalendarDate] = useState(null);
+  const [focusMemoryId, setFocusMemoryId] = useState(null);
+  const [mapFocusCoordinates, setMapFocusCoordinates] = useState(null);
   const [orientation, setOrientation] = useState(null);
   const [memories, setMemories] = useState([]);
   const [people, setPeople] = useState([]);
@@ -59,6 +63,7 @@ function App() {
     return localStorage.getItem('memento_entered') !== 'true';
   });
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
+  const [isPinSetupModalOpen, setIsPinSetupModalOpen] = useState(false);
   const [pinCallback, setPinCallback] = useState(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isRightPanelOpen, setIsRightPanelOpen] = useState(true);
@@ -94,6 +99,9 @@ function App() {
 
       const hasPatientRecord = Boolean(oriData?.id && oriData?.patient_name);
       if (!hasPatientRecord) {
+        setIsWelcomeScreenActive(true);
+        localStorage.removeItem('memento_entered');
+      } else if (!oriData?.caregiver_pin_configured) {
         setIsWelcomeScreenActive(true);
         localStorage.removeItem('memento_entered');
       }
@@ -229,6 +237,10 @@ function App() {
 
   const handleEnterMemento = () => {
     if (hasPatient) {
+      if (!orientation?.caregiver_pin_configured) {
+        setIsPinSetupModalOpen(true);
+        return;
+      }
       localStorage.setItem('memento_entered', 'true');
       setIsWelcomeScreenActive(false);
     } else {
@@ -600,6 +612,11 @@ function App() {
                 onSwitchToPatientView={handleSwitchToPatientView}
                 onOpenProfileSettings={() => setIsProfileSettingsOpen(true)}
                 onOpenAddPatient={() => setIsAddPatientModalOpen(true)}
+                onOpenLocation={(latitude, longitude) => {
+                  setMapFocusCoordinates([Number(latitude), Number(longitude)]);
+                  setMode('patient');
+                  setActiveTab('journey');
+                }}
               />
             ) : !hasPatient ? (
               /* Patient Mode View when Patient is Deleted / No Patient Exists */
@@ -639,6 +656,11 @@ function App() {
                   <RoutineCalendar
                     patientName={orientation?.preferred_name || null}
                     mode={mode}
+                    focusDate={focusCalendarDate}
+                    onOpenLocation={(latitude, longitude) => {
+                      setMapFocusCoordinates([Number(latitude), Number(longitude)]);
+                      setActiveTab('journey');
+                    }}
                     onAskMementoQuestion={() => setActiveTab('companion')}
                   />
                 )}
@@ -646,6 +668,7 @@ function App() {
                 {activeTab === 'memories' && (
                   <MemoryTimeline
                     memories={memories}
+                    focusMemoryId={focusMemoryId}
                     selectedCategory={selectedCategory}
                     setSelectedCategory={setSelectedCategory}
                     selectedEra={selectedEra}
@@ -688,7 +711,10 @@ function App() {
                 )}
 
                 {activeTab === 'journey' && (
-                  <JourneyMap orientation={orientation} voiceEnabled={voiceEnabled} />
+                  <JourneyMap orientation={orientation} voiceEnabled={voiceEnabled} focusCoordinates={mapFocusCoordinates} onFocusApplied={() => setMapFocusCoordinates(null)} onOpenMarker={(marker) => {
+                    if (marker.source_type === 'event') { setFocusCalendarDate(marker.event_date); setActiveTab('calendar'); }
+                    else { setFocusMemoryId(marker.id); setActiveTab('memories'); }
+                  }} />
                 )}
               </>
             )}
@@ -762,6 +788,12 @@ function App() {
         }}
       />
 
+      <CaregiverPinSetupModal
+        isOpen={isPinSetupModalOpen}
+        onClose={() => setIsPinSetupModalOpen(false)}
+        onSaved={loadAllData}
+      />
+
       {/* Add New Patient Multi-Window Modal */}
       <AddNewPatientModal
         isOpen={isAddPatientModalOpen}
@@ -786,6 +818,7 @@ function App() {
             setIsWelcomeScreenActive(false);
             handleRequestCaregiverAccess();
           }}
+          onSetCaregiverPin={() => setIsPinSetupModalOpen(true)}
         />
       )}
     </div>

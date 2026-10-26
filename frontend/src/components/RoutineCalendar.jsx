@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import CoordinatePicker from './CoordinatePicker';
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -105,10 +106,17 @@ export default function RoutineCalendar({
   patientName = 'Patient',
   mode = 'patient', // 'patient' or 'caregiver'
   onAskMementoQuestion,
+  focusDate,
+  onOpenLocation,
 }) {
   // Navigation & View state
   const [currentDate, setCurrentDate] = useState(() => new Date());
   const [selectedDateStr, setSelectedDateStr] = useState(() => formatIsoDate(new Date()));
+  useEffect(() => {
+    if (!focusDate) return;
+    const parsed = new Date(`${focusDate}T12:00:00`);
+    if (!Number.isNaN(parsed.getTime())) { setCurrentDate(parsed); setSelectedDateStr(focusDate); setActiveView('day'); }
+  }, [focusDate]);
   const [activeView, setActiveView] = useState('month'); // 'month', 'week', 'day', 'agenda', 'routines'
 
   // Data states
@@ -138,6 +146,20 @@ export default function RoutineCalendar({
     }
     return 'default';
   });
+
+  useEffect(() => {
+    const syncNotificationPermission = () => {
+      if (typeof window !== 'undefined' && 'Notification' in window) {
+        setNotifPermission(Notification.permission);
+      }
+    };
+    window.addEventListener('focus', syncNotificationPermission);
+    document.addEventListener('visibilitychange', syncNotificationPermission);
+    return () => {
+      window.removeEventListener('focus', syncNotificationPermission);
+      document.removeEventListener('visibilitychange', syncNotificationPermission);
+    };
+  }, []);
 
   // Load loved ones (people) for linking
   useEffect(() => {
@@ -214,16 +236,33 @@ export default function RoutineCalendar({
       showStatus('error', 'Browser notifications are not supported on this device.');
       return;
     }
+    if (!window.isSecureContext) {
+      showStatus('error', 'Notifications need a secure page. Open Memento using HTTPS or localhost.');
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      setNotifPermission('granted');
+      showStatus('success', 'Browser notifications are enabled.');
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      setNotifPermission('denied');
+      showStatus('error', 'Notifications are blocked for this site. In your browser, open Site settings, change Notifications to Allow, then return to Memento.');
+      return;
+    }
     try {
       const perm = await Notification.requestPermission();
       setNotifPermission(perm);
       if (perm === 'granted') {
         showStatus('success', 'Browser notifications enabled!');
+      } else if (perm === 'denied') {
+        showStatus('error', 'Notifications were blocked. Allow them in this site’s browser settings, then return to Memento.');
       } else {
-        showStatus('error', 'Notifications permission was denied.');
+        showStatus('error', 'Notification permission was not changed.');
       }
     } catch (e) {
       console.error(e);
+      showStatus('error', 'The browser could not request notification permission. Check this site’s browser settings.');
     }
   };
 
@@ -353,9 +392,13 @@ export default function RoutineCalendar({
         time: ev.is_all_day ? 'All Day' : ev.start_time || 'No specific time',
         category: ev.category,
         description: ev.description,
+        created_by: ev.created_by || 'caregiver',
         is_recurring: false,
         item_type: ev.is_note ? 'note' : ev.is_routine ? 'date_routine' : 'date_event',
+        is_annual: ev.is_annual,
         location: ev.location,
+        latitude: ev.latitude,
+        longitude: ev.longitude,
         has_reminder: ev.reminder_enabled,
       });
     });
@@ -403,6 +446,10 @@ export default function RoutineCalendar({
 
   // Delete routine
   const handleDeleteRoutine = async (idOrItem) => {
+    if (mode !== 'caregiver' && (typeof idOrItem === 'object' ? (idOrItem.created_by || 'caregiver') : 'caregiver') === 'caregiver') {
+      showStatus('error', 'Only a caregiver can delete caregiver-created routines.');
+      return;
+    }
     const routineId = extractNumericId(idOrItem);
     if (!routineId) {
       console.error('handleDeleteRoutine: Invalid routine ID provided', idOrItem);
@@ -423,6 +470,10 @@ export default function RoutineCalendar({
 
   // Delete event
   const handleDeleteEvent = async (idOrItem) => {
+    if (mode !== 'caregiver' && (typeof idOrItem === 'object' ? (idOrItem.created_by || 'caregiver') : 'caregiver') === 'caregiver') {
+      showStatus('error', 'Only a caregiver can delete caregiver-created calendar items.');
+      return;
+    }
     const eventId = extractNumericId(idOrItem);
     if (!eventId) {
       console.error('handleDeleteEvent: Invalid event ID provided', idOrItem);
@@ -584,9 +635,8 @@ export default function RoutineCalendar({
           </button>
         </div>
 
-        {/* Action Buttons - Caregiver Only */}
-        {mode === 'caregiver' && (
-          <div className="flex flex-wrap items-center gap-2">
+        {/* Calendar actions are available from the patient dashboard as well. */}
+        <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => {
                 setEditingItem(null);
@@ -617,8 +667,7 @@ export default function RoutineCalendar({
               <FileText className="w-3.5 h-3.5 text-[#9AA5B5]" />
               <span className="hidden sm:inline">Add Note</span>
             </button>
-          </div>
-        )}
+        </div>
       </div>
 
       {/* Date Navigation & Title Bar (For Month, Week, Day views) */}
@@ -676,10 +725,10 @@ export default function RoutineCalendar({
               <button
                 onClick={handleRequestNotificationPermission}
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 font-semibold border border-amber-200 hover:bg-amber-100 transition"
-                title="Click to enable desktop reminders"
+                title={notifPermission === 'denied' ? 'Notifications are blocked in browser settings' : 'Click to enable desktop reminders'}
               >
                 <BellOff className="w-3.5 h-3.5 text-amber-600" />
-                <span>Enable Desktop Reminders</span>
+                <span>{notifPermission === 'denied' ? 'Notifications Blocked' : 'Enable Desktop Reminders'}</span>
               </button>
             )}
           </div>
@@ -876,10 +925,10 @@ export default function RoutineCalendar({
                             )}
                           </div>
                           <p className="font-bold text-slate-900 leading-snug">{ev.title}</p>
-                          {ev.location && (
+                          {(ev.location || (ev.latitude != null && ev.longitude != null)) && (
                             <p className="text-[11px] text-slate-500 flex items-center gap-1">
-                              <MapPin className="w-3 h-3 text-slate-400" />
-                              <span>{ev.location}</span>
+                              {ev.latitude != null && ev.longitude != null && <button type="button" title="Show event location on the journey map" aria-label={`Show location for ${ev.title} on the map`} onClick={() => onOpenLocation?.(ev.latitude, ev.longitude)} className="rounded p-0.5 text-emerald-700 hover:bg-emerald-50"><MapPin className="w-4 h-4" /></button>}
+                              {ev.location && <span>{ev.location}</span>}
                             </p>
                           )}
                         </div>
@@ -1035,14 +1084,9 @@ export default function RoutineCalendar({
                             )}
 
                             {/* Linked Person or Location */}
-                            {(item.location || item.linked_person_name) && (
+                            {(item.location || item.linked_person_name || (item.latitude != null && item.longitude != null)) && (
                               <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-slate-500">
-                                {item.location && (
-                                  <span className="flex items-center gap-1">
-                                    <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                                    <span>{item.location}</span>
-                                  </span>
-                                )}
+                                {(item.location || (item.latitude != null && item.longitude != null)) && <span className="flex items-center gap-1">{item.latitude != null && item.longitude != null && <button type="button" title="Show event location on the journey map" aria-label={`Show location for ${item.title} on the map`} onClick={() => onOpenLocation?.(item.latitude, item.longitude)} className="rounded p-0.5 text-emerald-700 hover:bg-emerald-50"><MapPin className="w-4 h-4" /></button>}{item.location && <span>{item.location}</span>}</span>}
                                 {item.linked_person_name && (
                                   <span className="flex items-center gap-1 font-semibold text-purple-700">
                                     <User className="w-3.5 h-3.5 text-purple-500" />
@@ -1272,6 +1316,11 @@ export default function RoutineCalendar({
                           {item.description}
                         </p>
                       )}
+                      {item.latitude != null && item.longitude != null && (
+                        <button type="button" title="Show event location on the journey map" aria-label={`Show location for ${item.title} on the map`} onClick={(e) => { e.stopPropagation(); onOpenLocation?.(item.latitude, item.longitude); }} className="mt-1 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">
+                          <MapPin className="h-4 w-4" /> Open location
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -1397,9 +1446,8 @@ export default function RoutineCalendar({
                     </div>
                   </div>
 
-                  {/* Actions & Enable Toggle - Caregiver Only */}
-                  {mode === 'caregiver' && (
-                    <div className="flex items-center gap-3 self-end sm:self-center">
+                  {/* Routine actions remain available while viewing the patient calendar. */}
+                  <div className="flex items-center gap-3 self-end sm:self-center">
                       <button
                         onClick={() => handleToggleRoutineEnabled(routine.id)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
@@ -1423,14 +1471,15 @@ export default function RoutineCalendar({
                       </button>
 
                       <button
-                        onClick={() => handleDeleteRoutine(routine.id)}
+                        onClick={() => handleDeleteRoutine(routine)}
+                        disabled={mode !== 'caregiver' && (routine.created_by || 'caregiver') === 'caregiver'}
+                        hidden={mode !== 'caregiver' && (routine.created_by || 'caregiver') === 'caregiver'}
                         className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
                         title="Delete Routine"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
-                    </div>
-                  )}
+                  </div>
                 </div>
               ))
             ) : (
@@ -1458,6 +1507,7 @@ export default function RoutineCalendar({
           defaultDate={selectedDateStr}
           eventItem={editingItem}
           people={people}
+          mode={mode}
           onSaved={() => {
             setIsEventModalOpen(false);
             setEditingItem(null);
@@ -1477,6 +1527,7 @@ export default function RoutineCalendar({
             setEditingItem(null);
           }}
           routineItem={editingItem}
+          mode={mode}
           onSaved={() => {
             setIsRoutineModalOpen(false);
             setEditingItem(null);
@@ -1493,6 +1544,7 @@ export default function RoutineCalendar({
           isOpen={isNoteModalOpen}
           onClose={() => setIsNoteModalOpen(false)}
           defaultDate={selectedDateStr}
+          mode={mode}
           onSaved={() => {
             setIsNoteModalOpen(false);
             showStatus('success', 'Note added for ' + selectedDateStr);
@@ -1508,16 +1560,19 @@ export default function RoutineCalendar({
 // -------------------------------------------------------------
 // SUB-COMPONENT: EVENT MODAL (Create / Edit Date-Specific Event)
 // -------------------------------------------------------------
-function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSaved }) {
+function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSaved, mode = 'caregiver' }) {
   const [title, setTitle] = useState(eventItem?.title || '');
   const [eventDate, setEventDate] = useState(eventItem?.event_date || defaultDate);
   const [startTime, setStartTime] = useState(eventItem?.start_time || '10:00 AM');
   const [endTime, setEndTime] = useState(eventItem?.end_time || '');
   const [durationMinutes, setDurationMinutes] = useState(eventItem?.duration_minutes || 60);
   const [isAllDay, setIsAllDay] = useState(eventItem?.is_all_day || false);
+  const [isAnnual, setIsAnnual] = useState(eventItem?.is_annual || false);
   const [category, setCategory] = useState(eventItem?.category || 'Appointments');
   const [description, setDescription] = useState(eventItem?.description || '');
   const [location, setLocation] = useState(eventItem?.location || '');
+  const [latitude, setLatitude] = useState(eventItem?.latitude ?? null);
+  const [longitude, setLongitude] = useState(eventItem?.longitude ?? null);
   const [linkedPersonId, setLinkedPersonId] = useState(eventItem?.linked_person_id || '');
   const [reminderEnabled, setReminderEnabled] = useState(eventItem?.reminder_enabled ?? true);
   const [reminderMinutesBefore, setReminderMinutesBefore] = useState(
@@ -1548,13 +1603,17 @@ function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSa
         end_time: isAllDay ? null : endTime || null,
         duration_minutes: isAllDay ? null : Number(durationMinutes) || null,
         is_all_day: isAllDay,
+        is_annual: isAnnual,
         category,
         description: description.trim() || null,
         location: location.trim() || null,
+        latitude,
+        longitude,
         linked_person_id: linkedPersonId ? Number(linkedPersonId) : null,
         reminder_enabled: reminderEnabled,
         reminder_minutes_before: reminderEnabled ? Number(reminderMinutesBefore) : 0,
         is_note: false,
+        created_by: eventItem?.created_by || mode,
       };
 
       const eventId = extractNumericId(eventItem);
@@ -1700,6 +1759,7 @@ function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSa
               placeholder="e.g. Memorial Medical Center, Room 304"
               className="w-full px-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
             />
+            <CoordinatePicker latitude={latitude} longitude={longitude} onChange={(lat, lng) => { setLatitude(lat); setLongitude(lng); }} />
           </div>
 
           <div>
@@ -1797,7 +1857,7 @@ function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSa
 // -----------------------------------------------------------------
 // SUB-COMPONENT: ROUTINE MODAL (Create / Edit Recurring Daily Item)
 // -----------------------------------------------------------------
-function RoutineModal({ isOpen, onClose, routineItem, onSaved }) {
+function RoutineModal({ isOpen, onClose, routineItem, onSaved, mode = 'caregiver' }) {
   const [title, setTitle] = useState(routineItem?.title || '');
   const [timeStr, setTimeStr] = useState(routineItem?.time_str || '08:00 AM');
   const [durationMinutes, setDurationMinutes] = useState(routineItem?.duration_minutes || 30);
@@ -1835,6 +1895,7 @@ function RoutineModal({ isOpen, onClose, routineItem, onSaved }) {
         is_enabled: isEnabled,
         reminder_enabled: reminderEnabled,
         reminder_minutes_before: reminderEnabled ? Number(reminderMinutesBefore) : 0,
+        created_by: routineItem?.created_by || mode,
       };
 
       const routineId = extractNumericId(routineItem);
@@ -2015,7 +2076,7 @@ function RoutineModal({ isOpen, onClose, routineItem, onSaved }) {
 // -------------------------------------------------------------
 // SUB-COMPONENT: NOTE MODAL (Add Date Note)
 // -------------------------------------------------------------
-function NoteModal({ isOpen, onClose, defaultDate, onSaved }) {
+function NoteModal({ isOpen, onClose, defaultDate, onSaved, mode = 'caregiver' }) {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [noteDate, setNoteDate] = useState(defaultDate);
@@ -2040,6 +2101,7 @@ function NoteModal({ isOpen, onClose, defaultDate, onSaved }) {
         is_note: true,
         is_all_day: true,
         category: 'note',
+        created_by: mode,
       };
       await createCalendarEvent(payload);
       onSaved();

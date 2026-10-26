@@ -197,26 +197,45 @@ def get_events(
 ):
     """List calendar events and notes with optional date-range and category filters."""
     query = db.query(CalendarEvent)
-    if start_date:
-        query = query.filter(CalendarEvent.event_date >= start_date)
-    if end_date:
-        query = query.filter(CalendarEvent.event_date <= end_date)
     if category:
         query = query.filter(CalendarEvent.category == category)
     if not include_notes:
         query = query.filter(CalendarEvent.is_note == False)
 
-    events = query.order_by(CalendarEvent.event_date.asc(), CalendarEvent.start_time.asc()).all()
+    try:
+        start = date.fromisoformat(start_date) if start_date else None
+        end = date.fromisoformat(end_date) if end_date else None
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Dates must use YYYY-MM-DD format")
+    events = []
+    for event in query.all():
+        try:
+            original_date = date.fromisoformat(event.event_date)
+        except ValueError:
+            continue
+
+        if event.is_annual and start and end:
+            month, day = original_date.month, original_date.day
+            for year in range(start.year, end.year + 1):
+                try:
+                    occurrence = date(year, month, day)
+                except ValueError:  # Skip Feb. 29 birthdays in non-leap years.
+                    continue
+                if start <= occurrence <= end:
+                    events.append((event, occurrence.isoformat()))
+        elif (start is None or original_date >= start) and (end is None or original_date <= end):
+            events.append((event, event.event_date))
 
     # Attach linked person names
     people_map = {p.id: p.name for p in db.query(Person).all()}
     results = []
-    for ev in events:
+    for ev, occurrence_date in events:
         resp = CalendarEventResponse.model_validate(ev)
+        resp.event_date = occurrence_date
         if ev.linked_person_id and ev.linked_person_id in people_map:
             resp.linked_person_name = people_map[ev.linked_person_id]
         results.append(resp)
-    return results
+    return sorted(results, key=lambda event: (event.event_date, event.start_time or ""))
 
 @router.post("/events", response_model=CalendarEventResponse)
 def create_event(event_in: CalendarEventCreate, db: Session = Depends(get_db)):
@@ -236,8 +255,11 @@ def create_event(event_in: CalendarEventCreate, db: Session = Depends(get_db)):
         is_all_day=event_in.is_all_day or False,
         is_routine=event_in.is_routine or False,
         is_note=event_in.is_note or False,
+        is_annual=event_in.is_annual or False,
         category=event_in.category or ("note" if event_in.is_note else "appointments"),
         location=event_in.location,
+        latitude=event_in.latitude,
+        longitude=event_in.longitude,
         linked_person_id=event_in.linked_person_id,
         reminder_enabled=event_in.reminder_enabled or False,
         reminder_minutes_before=event_in.reminder_minutes_before or 15,

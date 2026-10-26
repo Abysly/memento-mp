@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import CoordinatePicker from './CoordinatePicker';
 import {
   X,
   Plus,
@@ -84,6 +85,8 @@ export default function AddMemoryModal({
   const [dateOccurred, setDateOccurred] = useState('');
   const [era, setEra] = useState('This Week & Recent Days');
   const [location, setLocation] = useState('');
+  const [latitude, setLatitude] = useState(null);
+  const [longitude, setLongitude] = useState(null);
   const [category, setCategory] = useState('Family');
 
   // Photo states
@@ -202,6 +205,10 @@ export default function AddMemoryModal({
         }
         if (uploadRes.exif.location && !location) {
           setLocation(uploadRes.exif.location);
+        }
+        if (uploadRes.exif.latitude != null && uploadRes.exif.longitude != null) {
+          setLatitude(uploadRes.exif.latitude);
+          setLongitude(uploadRes.exif.longitude);
         }
       }
     } catch (err) {
@@ -426,6 +433,8 @@ export default function AddMemoryModal({
         date_occurred: dateOccurred.trim(),
         era,
         location: location.trim(),
+        latitude,
+        longitude,
         category,
         image_url: finalImageUrl,
         audio_url: audioUrl || null,
@@ -442,6 +451,8 @@ export default function AddMemoryModal({
       setDateOccurred('');
       setEra('This Week & Recent Days');
       setLocation('');
+      setLatitude(null);
+      setLongitude(null);
       setCategory('Family');
       setPhotoFile(null);
       setPhotoPreview('');
@@ -816,6 +827,7 @@ export default function AddMemoryModal({
                   placeholder="e.g. Munnar, Kerala or Maplewood Garden"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm"
                 />
+                <CoordinatePicker latitude={latitude} longitude={longitude} onChange={(lat, lng) => { setLatitude(lat); setLongitude(lng); }} />
               </div>
             </div>
 

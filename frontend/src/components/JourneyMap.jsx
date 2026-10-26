@@ -41,6 +41,8 @@ import {
   getReturnHomeRoute,
   logLocation,
   clearLocationHistory,
+  getLocationMarkers,
+  clearLocationMarker,
 } from '../services/api';
 import { speakText, stopSpeech } from '../utils/speech';
 
@@ -110,23 +112,28 @@ const createHomeIcon = () => {
 };
 
 // Helper component to auto-pan / fit bounds
-function MapAutoBounds({ bounds, center }) {
+function MapAutoBounds({ bounds, center, target, onTargetApplied }) {
   const map = useMap();
+  const hasNavigatedToTarget = useRef(false);
   useEffect(() => {
     try {
-      if (bounds && bounds.length > 1) {
+      if (target) {
+        map.setView(target, 16, { animate: false });
+        hasNavigatedToTarget.current = true;
+        onTargetApplied?.();
+      } else if (bounds && bounds.length > 1) {
         map.fitBounds(bounds, { padding: [50, 50], maxZoom: 16 });
-      } else if (center) {
+      } else if (center && !hasNavigatedToTarget.current) {
         map.setView(center, 15);
       }
     } catch (err) {
       console.warn('Map bounds adjustment skipped:', err);
     }
-  }, [bounds, center, map]);
+  }, [bounds, center, target, map, onTargetApplied]);
   return null;
 }
 
-export default function JourneyMap({ orientation, voiceEnabled = true }) {
+export default function JourneyMap({ orientation, voiceEnabled = true, onOpenMarker, focusCoordinates, onFocusApplied }) {
   const patientName = orientation?.preferred_name || null;
 
   // State: Data from backend
@@ -138,6 +145,11 @@ export default function JourneyMap({ orientation, voiceEnabled = true }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSpeakingDirections, setIsSpeakingDirections] = useState(false);
   const [toastMessage, setToastMessage] = useState({ type: '', text: '' });
+  const [savedMarkers, setSavedMarkers] = useState([]);
+  const [mapSearch, setMapSearch] = useState('');
+  const [searchCoords, setSearchCoords] = useState(null);
+  const [coordinateLat, setCoordinateLat] = useState('');
+  const [coordinateLng, setCoordinateLng] = useState('');
 
   // State: Live GPS Tracking
   const [isLiveTracking, setIsLiveTracking] = useState(false);
@@ -174,15 +186,17 @@ export default function JourneyMap({ orientation, voiceEnabled = true }) {
   const loadMapData = async () => {
     setIsLoading(true);
     try {
-      const [statusData, historyData, geofenceData] = await Promise.all([
+      const [statusData, historyData, geofenceData, markerData] = await Promise.all([
         getCurrentLocationStatus(),
         getLocationHistory('today'),
         getGeofence(),
+        getLocationMarkers(),
       ]);
 
       setCurrentStatus(statusData);
       setGeofence(geofenceData);
       setHistoryLocations(historyData || []);
+      setSavedMarkers(markerData || []);
 
       // Initialize walked trail from today's saved database locations
       if (historyData && historyData.length > 0) {
@@ -200,6 +214,39 @@ export default function JourneyMap({ orientation, voiceEnabled = true }) {
       console.error('Error loading journey data:', err);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const goToCoordinates = () => {
+    if (!coordinateLat.trim() || !coordinateLng.trim()) { showToast('error', 'Enter both latitude and longitude.'); return; }
+    const lat = Number(coordinateLat), lng = Number(coordinateLng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      showToast('error', 'Enter a valid latitude and longitude.'); return;
+    }
+    setSearchCoords([lat, lng]);
+  };
+  const searchMapPlace = async (e) => {
+    e.preventDefault();
+    if (!mapSearch.trim()) return;
+    try {
+      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(mapSearch)}`);
+      const results = await response.json();
+      if (!results.length) { showToast('error', 'Place not found. Try a nearby town or address.'); return; }
+      const coords = [Number(results[0].lat), Number(results[0].lon)];
+      setSearchCoords(coords); setCoordinateLat(coords[0].toFixed(6)); setCoordinateLng(coords[1].toFixed(6));
+    } catch { showToast('error', 'Place search is unavailable right now.'); }
+  };
+  const removeSavedMarker = async (marker) => {
+    try { await clearLocationMarker(marker.source_type, marker.id); setSavedMarkers((prev) => prev.filter((item) => !(item.source_type === marker.source_type && item.id === marker.id))); showToast('success', 'Map marker removed.'); }
+    catch { showToast('error', 'Could not remove this map marker.'); }
+  };
+  const copyMarkerCoordinates = async (marker) => {
+    const coordinates = `${Number(marker.latitude).toFixed(6)}, ${Number(marker.longitude).toFixed(6)}`;
+    try {
+      await navigator.clipboard.writeText(coordinates);
+      showToast('success', `Coordinates copied: ${coordinates}`);
+    } catch {
+      showToast('error', 'Could not copy coordinates. Your browser may block clipboard access.');
     }
   };
 
@@ -501,11 +548,8 @@ export default function JourneyMap({ orientation, voiceEnabled = true }) {
     if (isGuidingHome && returnRoute?.polyline) {
       return returnRoute.polyline;
     }
-    if (walkedTrail.length > 1) {
-      return walkedTrail;
-    }
-    return [homeCenter, activeCurrentCoords];
-  }, [isGuidingHome, returnRoute, walkedTrail, homeCenter, activeCurrentCoords]);
+    return null;
+  }, [isGuidingHome, returnRoute]);
 
   return (
     <div className="space-y-6 animate-fade-in max-w-7xl mx-auto select-none">
@@ -810,12 +854,17 @@ export default function JourneyMap({ orientation, voiceEnabled = true }) {
         </div>
       </div>
 
+      <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-end gap-3">
+        <form onSubmit={searchMapPlace} className="flex min-w-[240px] flex-1 gap-2"><label className="flex-1"><span className="mb-1 block text-xs font-semibold text-slate-600">Search places</span><input value={mapSearch} onChange={(e) => setMapSearch(e.target.value)} placeholder="Search a town, address, or landmark" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label><button className="self-end rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Search</button></form>
+        <div className="flex items-end gap-2"><label><span className="mb-1 block text-xs font-semibold text-slate-600">Latitude</span><input value={coordinateLat} onChange={e=>setCoordinateLat(e.target.value)} placeholder="10.0889" className="w-28 rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label><label><span className="mb-1 block text-xs font-semibold text-slate-600">Longitude</span><input value={coordinateLng} onChange={e=>setCoordinateLng(e.target.value)} placeholder="77.0595" className="w-28 rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label><button onClick={goToCoordinates} className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">Go to coordinates</button></div>
+      </div>
+
       {/* Main Map Container */}
       <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm relative">
         <div className="h-[550px] w-full relative z-0">
           <MapContainer
-            center={activeCurrentCoords}
-            zoom={15}
+            center={focusCoordinates || homeCenter}
+            zoom={focusCoordinates ? 16 : 15}
             scrollWheelZoom={true}
             style={{ height: '100%', width: '100%' }}
           >
@@ -824,7 +873,16 @@ export default function JourneyMap({ orientation, voiceEnabled = true }) {
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
 
-            <MapAutoBounds bounds={mapBounds} center={activeCurrentCoords} />
+            <MapAutoBounds
+              bounds={mapBounds}
+              center={homeCenter}
+              target={searchCoords || focusCoordinates}
+              onTargetApplied={focusCoordinates ? onFocusApplied : undefined}
+            />
+            {searchCoords && <Marker position={searchCoords}><Popup><div className="space-y-1"><div className="text-sm font-semibold">Map search result</div><div className="text-xs font-mono text-slate-500">{searchCoords[0].toFixed(6)}, {searchCoords[1].toFixed(6)}</div><div className="flex gap-3 pt-1"><button className="text-xs font-bold text-slate-700" onClick={() => copyMarkerCoordinates({ latitude: searchCoords[0], longitude: searchCoords[1] })}>Copy coordinates</button><a className="text-xs font-bold text-blue-700" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${searchCoords[0]},${searchCoords[1]}`)}`} target="_blank" rel="noopener noreferrer">Open in Google Maps</a></div></div></Popup></Marker>}
+            {savedMarkers.map((saved) => <Marker key={`${saved.source_type}-${saved.id}`} position={[saved.latitude, saved.longitude]}>
+              <Popup><div className="min-w-40 space-y-1"><div className="font-bold text-slate-900">{saved.title}</div><div className="text-xs text-slate-500">{saved.location || (saved.source_type === 'event' ? saved.event_date : saved.date_occurred) || (saved.source_type === 'event' ? 'Calendar event' : 'Memory')}</div><div className="text-xs font-mono text-slate-500">{Number(saved.latitude).toFixed(6)}, {Number(saved.longitude).toFixed(6)}</div><div className="flex flex-wrap gap-x-3 gap-y-1 pt-1"><button className="text-xs font-bold text-emerald-700" onClick={() => onOpenMarker?.(saved)}>Open {saved.source_type === 'event' ? 'event' : 'memory'}</button><button className="text-xs font-bold text-slate-700" onClick={() => copyMarkerCoordinates(saved)}>Copy coordinates</button><a className="text-xs font-bold text-blue-700" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${saved.latitude},${saved.longitude}`)}`} target="_blank" rel="noopener noreferrer">Open in Google Maps</a><button className="text-xs font-bold text-rose-600" onClick={() => removeSavedMarker(saved)}>Remove pin</button></div></div></Popup>
+            </Marker>)}
 
             {/* 1. Safe Zone Geofence Circle (Green) */}
             {geofence && (

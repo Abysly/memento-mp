@@ -1,15 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Shield, Lock, X, Check, AlertCircle, KeyRound } from 'lucide-react';
+import { Shield, X, Check, AlertCircle } from 'lucide-react';
+import { verifyCaregiverPin } from '../services/api';
+import PinCodeInput from './PinCodeInput';
 
 export default function CaregiverPinModal({
   isOpen,
   onClose,
   onSuccess,
-  correctPin = '1234',
 }) {
   const [pin, setPin] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
   const inputRef = useRef(null);
 
   useEffect(() => {
@@ -26,7 +28,7 @@ export default function CaregiverPinModal({
   if (!isOpen) return null;
 
   const handleDigit = (digit) => {
-    if (pin.length >= 4) return;
+    if (pin.length >= 4 || isVerifying) return;
     const newPin = pin + digit;
     setPin(newPin);
     setErrorMsg('');
@@ -41,17 +43,27 @@ export default function CaregiverPinModal({
     setErrorMsg('');
   };
 
-  const validatePin = (codeToTest) => {
-    if (codeToTest === correctPin) {
-      setIsSuccess(true);
-      setErrorMsg('');
-      setTimeout(() => {
-        onSuccess();
-        onClose();
-      }, 400);
-    } else {
-      setErrorMsg('Incorrect PIN. Default PIN is 1234.');
+  const validatePin = async (codeToTest) => {
+    if (isVerifying) return;
+    setIsVerifying(true);
+    try {
+      const result = await verifyCaregiverPin(codeToTest);
+      if (result.valid) {
+        setIsSuccess(true);
+        setErrorMsg('');
+        setTimeout(() => {
+          onSuccess();
+          onClose();
+        }, 400);
+      } else {
+        setErrorMsg('Incorrect PIN. Please try again.');
+        setPin('');
+      }
+    } catch (error) {
+      setErrorMsg(error?.response?.data?.detail || 'Could not verify the PIN. Please try again.');
       setPin('');
+    } finally {
+      setIsVerifying(false);
       setTimeout(() => {
         inputRef.current?.focus();
       }, 100);
@@ -59,11 +71,7 @@ export default function CaregiverPinModal({
   };
 
   const handleKeyDown = (e) => {
-    if (e.key >= '0' && e.key <= '9') {
-      handleDigit(e.key);
-    } else if (e.key === 'Backspace') {
-      handleBackspace();
-    } else if (e.key === 'Escape') {
+    if (e.key === 'Escape') {
       onClose();
     }
   };
@@ -107,44 +115,17 @@ export default function CaregiverPinModal({
           </p>
         </div>
 
-        {/* Hidden input for keyboard capture */}
-        <input
-          ref={inputRef}
-          type="password"
-          maxLength={4}
+        <PinCodeInput
+          inputRef={inputRef}
+          label="4-digit caregiver PIN"
           value={pin}
-          onChange={(e) => {
-            const val = e.target.value.replace(/\D/g, '');
-            if (val.length <= 4) {
-              setPin(val);
-              if (val.length === 4) validatePin(val);
-            }
+          onChange={(value) => {
+            setPin(value);
+            setErrorMsg('');
+            if (value.length === 4) validatePin(value);
           }}
-          className="opacity-0 absolute -z-10 w-0 h-0"
+          autoComplete="current-password"
         />
-
-        {/* 4 Digit Dots / Display Boxes */}
-        <div className="flex items-center justify-center gap-3 py-1">
-          {[0, 1, 2, 3].map((idx) => {
-            const hasDigit = pin.length > idx;
-            return (
-              <div
-                key={idx}
-                className={`w-12 h-14 rounded-2xl border-2 flex items-center justify-center text-xl font-bold transition-all ${
-                  isSuccess
-                    ? 'border-[#89BE88] bg-[#89BE88]/10 text-[#4A7B49]'
-                    : errorMsg
-                    ? 'border-red-400 bg-red-50 text-red-700'
-                    : hasDigit
-                    ? 'border-[#89BE88] bg-white text-[#37384F] shadow-xs scale-105'
-                    : 'border-[#EAEAEC] bg-[#F7F7F5] text-transparent'
-                }`}
-              >
-                {hasDigit ? '•' : ''}
-              </div>
-            );
-          })}
-        </div>
 
         {/* Error message or helper */}
         {errorMsg ? (
@@ -154,7 +135,7 @@ export default function CaregiverPinModal({
           </p>
         ) : (
           <p className="text-[11px] text-[#9AA5B5]">
-            Default security PIN: <span className="font-bold text-[#37384F]">1234</span>
+            Your caregiver access is protected by your 4-digit PIN.
           </p>
         )}
 
