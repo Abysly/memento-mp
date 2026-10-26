@@ -111,6 +111,14 @@ export const deleteProfile = async (id) => {
   return response.data;
 };
 
+export const resetPatientData = async (confirmText = 'DELETE') => {
+  const response = await API.post('/orientation/reset-patient-data', {
+    confirm_text: confirmText,
+    confirm: confirmText,
+  });
+  return response.data;
+};
+
 export const uploadProfileAvatar = async (file) => {
   const formData = new FormData();
   formData.append('file', file);

@@ -14,6 +14,9 @@ import {
   Plus,
   Settings,
   ScanFace,
+  ShieldAlert,
+  X,
+  RefreshCw,
 } from 'lucide-react';
 import {
   uploadMemoryPhoto,
@@ -22,6 +25,7 @@ import {
   deleteMemory,
   createPerson,
   formatImageUrl,
+  resetPatientData,
 } from '../services/api';
 import CaregiverMedicationTab from './CaregiverMedicationTab';
 import RoutineCalendar from './RoutineCalendar';
@@ -68,6 +72,44 @@ export default function CaregiverPortal({
   const [newPersonPhone, setNewPersonPhone] = useState('');
   const [newPersonPhoto, setNewPersonPhoto] = useState('');
   const [personSaveSuccess, setPersonSaveSuccess] = useState('');
+
+  // Reset Patient Data Modal State
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [confirmDeleteInput, setConfirmDeleteInput] = useState('');
+  const [isResetting, setIsResetting] = useState(false);
+  const [resetFeedback, setResetFeedback] = useState({ type: '', message: '' });
+
+  const handleExecuteReset = async () => {
+    if (confirmDeleteInput.trim().toUpperCase() !== 'DELETE') return;
+    setIsResetting(true);
+    setResetFeedback({ type: '', message: '' });
+
+    try {
+      const res = await resetPatientData('DELETE');
+      setResetFeedback({
+        type: 'success',
+        message: res.message || 'All patient data has been successfully cleared and profile re-initialized.',
+      });
+      // Clear local memory form states
+      setTitle('');
+      setPhotoFile(null);
+      setPhotoPreview('');
+      setUploadedUrl('');
+      setAiStory('');
+      setAnecdote('');
+      setNewPersonName('');
+
+      if (onDataChanged) {
+        await onDataChanged();
+      }
+    } catch (err) {
+      console.error('Reset error:', err);
+      const detail = err?.response?.data?.detail || err?.message || 'Could not reset patient data.';
+      setResetFeedback({ type: 'error', message: detail });
+    } finally {
+      setIsResetting(false);
+    }
+  };
 
   const handlePhotoSelected = async (e) => {
     const file = e.target.files[0];
@@ -239,9 +281,24 @@ export default function CaregiverPortal({
               className="px-3.5 py-2 rounded-xl bg-[#F7F7F5] hover:bg-white border border-[#EAEAEC] text-[#37384F] font-bold text-xs shadow-xs transition flex items-center gap-1.5"
             >
               <Settings className="w-3.5 h-3.5 text-[#89BE88]" />
-              <span>Profile & Features</span>
+              <span>Edit Patient Profile</span>
             </button>
           )}
+
+          {/* Delete / Reset All Patient Data Button */}
+          <button
+            onClick={() => {
+              setConfirmDeleteInput('');
+              setResetFeedback({ type: '', message: '' });
+              setShowResetModal(true);
+            }}
+            className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-bold text-xs shadow-xs transition flex items-center gap-1.5"
+            title="Purge all patient memories, loved ones, and records"
+          >
+            <Trash2 className="w-3.5 h-3.5 text-red-600" />
+            <span>Reset All Data</span>
+          </button>
+
           <button
             onClick={onSwitchToPatientView}
             className="px-4 py-2 rounded-xl bg-[#89BE88] hover:bg-[#7FAF7E] text-white font-bold text-xs shadow-xs transition"
@@ -762,6 +819,112 @@ export default function CaregiverPortal({
       {/* Tab 6: Photo Review (Caregiver Face Recognition Engine) */}
       {activeSubTab === 'photo-review' && (
         <PhotoReviewWorkflow />
+      )}
+
+      {/* Delete / Reset All Patient Data Confirmation Modal */}
+      {showResetModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in select-none"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isResetting) setShowResetModal(false);
+          }}
+        >
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 border border-[#EAEAEC] shadow-2xl space-y-5 text-center relative">
+            <button
+              onClick={() => setShowResetModal(false)}
+              disabled={isResetting}
+              className="absolute top-4 right-4 p-2 rounded-xl text-[#9AA5B5] hover:text-[#37384F] transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="w-14 h-14 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center mx-auto shadow-xs">
+              <ShieldAlert className="w-7 h-7 text-red-600" />
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="text-xl font-extrabold text-[#37384F]">
+                Delete / Reset All Patient Data?
+              </h3>
+              <p className="text-xs text-[#9AA5B5] leading-relaxed">
+                This will permanently purge all uploaded memories, loved ones in Who's Who, medication logs, routines, and calendar records.
+              </p>
+            </div>
+
+            {/* Warning callout */}
+            <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-left text-xs text-red-900 space-y-1">
+              <span className="font-bold block">Warning: This action cannot be undone.</span>
+              <p className="text-[11px] text-red-700 leading-normal">
+                Patient profile (id: 1) will be re-initialized with fresh default orientation settings.
+              </p>
+            </div>
+
+            {/* Reset Feedback Notification */}
+            {resetFeedback.message && (
+              <div
+                className={`p-3.5 rounded-2xl text-xs font-semibold text-left flex items-center gap-2 animate-fade-in ${
+                  resetFeedback.type === 'success'
+                    ? 'bg-emerald-50 border border-emerald-200 text-emerald-900'
+                    : 'bg-red-50 border border-red-200 text-red-900'
+                }`}
+              >
+                {resetFeedback.type === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                )}
+                <span>{resetFeedback.message}</span>
+              </div>
+            )}
+
+            {/* Input Confirmation Phrase */}
+            {resetFeedback.type !== 'success' && (
+              <div className="space-y-2 text-left pt-1">
+                <label className="block text-xs font-bold text-[#37384F]">
+                  Type <span className="text-red-600 font-extrabold">DELETE</span> to confirm:
+                </label>
+                <input
+                  type="text"
+                  value={confirmDeleteInput}
+                  onChange={(e) => setConfirmDeleteInput(e.target.value)}
+                  placeholder="DELETE"
+                  disabled={isResetting}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EAEAEC] focus:border-red-400 focus:ring-2 focus:ring-red-100 text-sm font-bold tracking-wider text-[#37384F] uppercase outline-none"
+                />
+              </div>
+            )}
+
+            {/* Action Buttons */}
+            <div className="flex items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowResetModal(false)}
+                disabled={isResetting}
+                className="flex-1 py-2.5 rounded-xl border border-[#EAEAEC] bg-[#F7F7F5] hover:bg-white text-xs font-bold text-[#37384F] transition"
+              >
+                {resetFeedback.type === 'success' ? 'Close' : 'Cancel'}
+              </button>
+
+              {resetFeedback.type !== 'success' && (
+                <button
+                  type="button"
+                  onClick={handleExecuteReset}
+                  disabled={confirmDeleteInput.trim().toUpperCase() !== 'DELETE' || isResetting}
+                  className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5"
+                >
+                  {isResetting ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Resetting...</span>
+                    </>
+                  ) : (
+                    <span>Permanently Delete</span>
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -584,39 +584,41 @@ export default function RoutineCalendar({
           </button>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => {
-              setEditingItem(null);
-              setIsEventModalOpen(true);
-            }}
-            className="px-3.5 py-2 rounded-xl bg-[#89BE88] hover:bg-[#7FAF7E] text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Event</span>
-          </button>
+        {/* Action Buttons - Caregiver Only */}
+        {mode === 'caregiver' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => {
+                setEditingItem(null);
+                setIsEventModalOpen(true);
+              }}
+              className="px-3.5 py-2 rounded-xl bg-[#89BE88] hover:bg-[#7FAF7E] text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Event</span>
+            </button>
 
-          <button
-            onClick={() => {
-              setEditingItem(null);
-              setIsRoutineModalOpen(true);
-            }}
-            className="px-3.5 py-2 rounded-xl bg-[#37384F] hover:bg-[#28293B] text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5"
-          >
-            <Repeat className="w-3.5 h-3.5" />
-            <span>Add Routine</span>
-          </button>
+            <button
+              onClick={() => {
+                setEditingItem(null);
+                setIsRoutineModalOpen(true);
+              }}
+              className="px-3.5 py-2 rounded-xl bg-[#37384F] hover:bg-[#28293B] text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5"
+            >
+              <Repeat className="w-3.5 h-3.5" />
+              <span>Add Routine</span>
+            </button>
 
-          <button
-            onClick={() => setIsNoteModalOpen(true)}
-            className="px-3 py-2 rounded-xl bg-[#F7F7F5] border border-[#EAEAEC] text-[#37384F] hover:bg-white font-bold text-xs shadow-xs transition flex items-center gap-1.5"
-            title="Add a date note"
-          >
-            <FileText className="w-3.5 h-3.5 text-[#9AA5B5]" />
-            <span className="hidden sm:inline">Add Note</span>
-          </button>
-        </div>
+            <button
+              onClick={() => setIsNoteModalOpen(true)}
+              className="px-3 py-2 rounded-xl bg-[#F7F7F5] border border-[#EAEAEC] text-[#37384F] hover:bg-white font-bold text-xs shadow-xs transition flex items-center gap-1.5"
+              title="Add a date note"
+            >
+              <FileText className="w-3.5 h-3.5 text-[#9AA5B5]" />
+              <span className="hidden sm:inline">Add Note</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Date Navigation & Title Bar (For Month, Week, Day views) */}
@@ -1051,48 +1053,50 @@ export default function RoutineCalendar({
                             )}
                           </div>
 
-                          {/* Action Buttons */}
-                          <div className="flex items-center gap-2 self-end sm:self-center">
-                            {isRoutine ? (
-                              isSkipped ? (
-                                <button
-                                  onClick={() => handleRestoreRoutineToday(item)}
-                                  className="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition"
-                                  title="Restore routine for today"
-                                >
-                                  Restore Today
-                                </button>
+                          {/* Action Buttons - Caregiver Only */}
+                          {mode === 'caregiver' && (
+                            <div className="flex items-center gap-2 self-end sm:self-center">
+                              {isRoutine ? (
+                                isSkipped ? (
+                                  <button
+                                    onClick={() => handleRestoreRoutineToday(item)}
+                                    className="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition"
+                                    title="Restore routine for today"
+                                  >
+                                    Restore Today
+                                  </button>
+                                ) : (
+                                  <button
+                                    onClick={() => handleSkipRoutineToday(item)}
+                                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-100 hover:text-rose-800 text-slate-600 text-xs font-bold transition"
+                                    title="Skip this activity on this specific date only"
+                                  >
+                                    Skip Today
+                                  </button>
+                                )
                               ) : (
-                                <button
-                                  onClick={() => handleSkipRoutineToday(item)}
-                                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-100 hover:text-rose-800 text-slate-600 text-xs font-bold transition"
-                                  title="Skip this activity on this specific date only"
-                                >
-                                  Skip Today
-                                </button>
-                              )
-                            ) : (
-                              <>
-                                <button
-                                  onClick={() => {
-                                    setEditingItem(item);
-                                    setIsEventModalOpen(true);
-                                  }}
-                                  className="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition"
-                                  title="Edit Event"
-                                >
-                                  <Edit2 className="w-4 h-4" />
-                                </button>
-                                <button
-                                  onClick={() => handleDeleteEvent(item)}
-                                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
-                                  title="Delete Event"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </>
-                            )}
-                          </div>
+                                <>
+                                  <button
+                                    onClick={() => {
+                                      setEditingItem(item);
+                                      setIsEventModalOpen(true);
+                                    }}
+                                    className="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition"
+                                    title="Edit Event"
+                                  >
+                                    <Edit2 className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteEvent(item)}
+                                    className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                                    title="Delete Event"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                     );
@@ -1142,13 +1146,15 @@ export default function RoutineCalendar({
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-sm text-slate-900">{note.title}</span>
-                        <button
-                          onClick={() => handleDeleteEvent(note)}
-                          className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-600 transition"
-                          title="Delete Note"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {mode === 'caregiver' && (
+                          <button
+                            onClick={() => handleDeleteEvent(note)}
+                            className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-600 transition"
+                            title="Delete Note"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                       <p className="text-xs text-slate-600 whitespace-pre-wrap">{note.description}</p>
                     </div>
@@ -1391,38 +1397,40 @@ export default function RoutineCalendar({
                     </div>
                   </div>
 
-                  {/* Actions & Enable Toggle */}
-                  <div className="flex items-center gap-3 self-end sm:self-center">
-                    <button
-                      onClick={() => handleToggleRoutineEnabled(routine.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                        routine.is_enabled
-                          ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                          : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
-                      }`}
-                    >
-                      {routine.is_enabled ? 'Active' : 'Disabled'}
-                    </button>
+                  {/* Actions & Enable Toggle - Caregiver Only */}
+                  {mode === 'caregiver' && (
+                    <div className="flex items-center gap-3 self-end sm:self-center">
+                      <button
+                        onClick={() => handleToggleRoutineEnabled(routine.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                          routine.is_enabled
+                            ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                            : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                        }`}
+                      >
+                        {routine.is_enabled ? 'Active' : 'Disabled'}
+                      </button>
 
-                    <button
-                      onClick={() => {
-                        setEditingItem(routine);
-                        setIsRoutineModalOpen(true);
-                      }}
-                      className="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition"
-                      title="Edit Routine"
-                    >
-                      <Edit2 className="w-4 h-4" />
-                    </button>
+                      <button
+                        onClick={() => {
+                          setEditingItem(routine);
+                          setIsRoutineModalOpen(true);
+                        }}
+                        className="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition"
+                        title="Edit Routine"
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </button>
 
-                    <button
-                      onClick={() => handleDeleteRoutine(routine.id)}
-                      className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
-                      title="Delete Routine"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+                      <button
+                        onClick={() => handleDeleteRoutine(routine.id)}
+                        className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                        title="Delete Routine"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))
             ) : (

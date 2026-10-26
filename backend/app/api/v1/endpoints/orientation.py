@@ -5,8 +5,15 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy.orm import Session
 from datetime import datetime
 from typing import List, Optional
+from pydantic import BaseModel
 from app.core.database import get_db
 from app.models.orientation import PatientProfile, DailyRoutine
+from app.models.memory import Memory
+from app.models.person import Person
+from app.models.medication import Medication, MedicationLog
+from app.models.calendar import CalendarEvent, RoutineException, ScheduleReminder
+from app.models.location import Location, Geofence
+from app.models.quiz import QuizSession, QuizQuestion
 from app.schemas.orientation import (
     OrientationResponse,
     RoutineUpdate,
@@ -14,8 +21,6 @@ from app.schemas.orientation import (
     PatientProfileUpdate,
     PatientProfileResponse,
 )
-
-from typing import List, Optional
 
 def calculate_age_from_dob(dob_str: Optional[str]) -> Optional[int]:
     if not dob_str:
@@ -105,7 +110,10 @@ def get_orientation(db: Session = Depends(get_db)):
 
 @router.get("/profiles", response_model=List[PatientProfileResponse])
 def get_profiles(db: Session = Depends(get_db)):
-    return db.query(PatientProfile).order_by(PatientProfile.is_active.desc(), PatientProfile.id.asc()).all()
+    profile = db.query(PatientProfile).filter(PatientProfile.is_active == True).first()
+    if not profile:
+        profile = db.query(PatientProfile).first()
+    return [profile] if profile else []
 
 @router.post("/profiles", response_model=PatientProfileResponse)
 def create_profile(profile_in: PatientProfileCreate, db: Session = Depends(get_db)):
@@ -238,4 +246,112 @@ async def upload_avatar(file: UploadFile = File(...)):
         "image_url": f"/static/uploads/{safe_filename}",
         "filename": safe_filename,
     }
+
+
+class ResetDataRequest(BaseModel):
+    confirm_text: Optional[str] = None
+    confirm: Optional[str] = None
+
+
+@router.post("/reset-patient-data")
+def reset_patient_data(req: Optional[ResetDataRequest] = None, db: Session = Depends(get_db)):
+    """
+    Purge or clear records across patient tables:
+    memories, people, medications, medication_logs, daily_routines,
+    calendar_events, routine_exceptions, schedule_reminders,
+    locations, geofences, quiz_sessions, and uploaded static files.
+    Re-initializes PatientProfile (id=1) with clean default fields.
+    """
+    confirm_val = (req.confirm_text or req.confirm) if req else None
+    if not confirm_val or confirm_val.strip().upper() != "DELETE":
+        raise HTTPException(status_code=400, detail="Confirmation phrase must be 'DELETE'")
+
+    # 1. Purge all records across relational tables
+    db.query(Memory).delete()
+    db.query(Person).delete()
+    db.query(MedicationLog).delete()
+    db.query(Medication).delete()
+    db.query(ScheduleReminder).delete()
+    db.query(RoutineException).delete()
+    db.query(CalendarEvent).delete()
+    db.query(DailyRoutine).delete()
+    db.query(Geofence).delete()
+    db.query(Location).delete()
+    db.query(QuizQuestion).delete()
+    db.query(QuizSession).delete()
+
+    # 2. Reset or re-create single primary patient profile (id: 1)
+    db.query(PatientProfile).filter(PatientProfile.id != 1).delete()
+    profile = db.query(PatientProfile).filter(PatientProfile.id == 1).first()
+    if not profile:
+        profile = db.query(PatientProfile).first()
+
+    default_features = '{"today":true,"memories":true,"people":true,"journey":true,"scanner":true,"companion":true,"games":true,"addMemory":true,"voice":true,"reassurance":true}'
+
+    if profile:
+        profile.id = 1
+        profile.full_name = "Eleanor Vance"
+        profile.preferred_name = "Eleanor"
+        profile.gender = "Female"
+        profile.date_of_birth = "1948-04-12"
+        profile.age = 76
+        profile.avatar_url = "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80"
+        profile.home_address = "Rosewood Cottage, Room 14B"
+        profile.room_details = "Corner room overlooking the garden"
+        profile.emergency_contact_name = "Sarah Vance"
+        profile.emergency_contact_phone = "(555) 234-5678"
+        profile.emergency_contact_relation = "Daughter"
+        profile.caregiver_note = "You are safe, loved, and at home with family."
+        profile.diagnosis_stage = "Mild Cognitive Support"
+        profile.is_active = True
+        profile.enabled_features = default_features
+    else:
+        profile = PatientProfile(
+            id=1,
+            full_name="Eleanor Vance",
+            preferred_name="Eleanor",
+            gender="Female",
+            date_of_birth="1948-04-12",
+            age=76,
+            avatar_url="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80",
+            home_address="Rosewood Cottage, Room 14B",
+            room_details="Corner room overlooking the garden",
+            emergency_contact_name="Sarah Vance",
+            emergency_contact_phone="(555) 234-5678",
+            emergency_contact_relation="Daughter",
+            caregiver_note="You are safe, loved, and at home with family.",
+            diagnosis_stage="Mild Cognitive Support",
+            is_active=True,
+            enabled_features=default_features,
+        )
+        db.add(profile)
+
+    # 3. Add default gentle routines for orientation
+    default_routines = [
+        DailyRoutine(title="Morning Garden Walk", time_str="09:00 AM", order=1, is_enabled=True, category="exercise"),
+        DailyRoutine(title="Afternoon Herbal Tea", time_str="03:00 PM", order=2, is_enabled=True, category="meal"),
+        DailyRoutine(title="Evening Family Memories", time_str="07:00 PM", order=3, is_enabled=True, category="social"),
+    ]
+    for r in default_routines:
+        db.add(r)
+
+    db.commit()
+
+    # 4. Safely clean uploaded static files
+    try:
+        if UPLOAD_AVATARS_DIR.exists():
+            for f in UPLOAD_AVATARS_DIR.iterdir():
+                if f.is_file():
+                    try:
+                        f.unlink()
+                    except Exception as fe:
+                        print(f"Warning removing upload file {f}: {fe}")
+    except Exception as e:
+        print(f"Warning cleaning uploads directory: {e}")
+
+    return {
+        "success": True,
+        "message": "All patient memories, loved ones, routines, and records have been cleared. Primary profile re-initialized.",
+    }
+
 

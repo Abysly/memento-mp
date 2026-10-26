@@ -13,6 +13,7 @@ import JourneyMap from './components/JourneyMap';
 import CaregiverPortal from './components/CaregiverPortal';
 import ProfileSettingsModal from './components/ProfileSettingsModal';
 import RoutineCalendar from './components/RoutineCalendar';
+import CaregiverPinModal from './components/CaregiverPinModal';
 import { DEFAULT_FEATURES } from './utils/constants';
 import {
   getMemories,
@@ -27,6 +28,7 @@ import {
   VolumeX,
   Shield,
   HeartHandshake,
+  UserCheck,
   Calendar as CalendarIcon,
   Menu,
   X as CloseIcon,
@@ -48,6 +50,8 @@ function App() {
   const [isGroundingOpen, setIsGroundingOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isProfileSettingsOpen, setIsProfileSettingsOpen] = useState(false);
+  const [isPinModalOpen, setIsPinModalOpen] = useState(false);
+  const [pinCallback, setPinCallback] = useState(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isRightPanelOpen, setIsRightPanelOpen] = useState(true);
 
@@ -206,6 +210,15 @@ function App() {
     }
   };
 
+  const handleRequestCaregiverAccess = (callback = null) => {
+    if (mode === 'caregiver') {
+      if (typeof callback === 'function') callback();
+      return;
+    }
+    setPinCallback(() => (typeof callback === 'function' ? callback : null));
+    setIsPinModalOpen(true);
+  };
+
   return (
     <div
       className="w-full h-full h-screen h-[100dvh] min-h-screen m-0 p-0 rounded-none bg-[#F7F7F5] text-[#37384F] overflow-hidden flex flex-col lg:flex-row relative transition-all duration-200"
@@ -217,8 +230,9 @@ function App() {
             setActiveTab={setActiveTab}
             mode={mode}
             setMode={setMode}
+            onRequestCaregiverAccess={handleRequestCaregiverAccess}
             onOpenGrounding={() => setIsGroundingOpen(true)}
-            onOpenAddModal={() => setIsAddModalOpen(true)}
+            onOpenAddModal={mode === 'caregiver' ? () => setIsAddModalOpen(true) : null}
             onOpenProfileSettings={() => setIsProfileSettingsOpen(true)}
             patientName={orientation?.preferred_name || null}
             patientAvatar={orientation?.avatar_url}
@@ -247,8 +261,15 @@ function App() {
               Calm
             </button>
             <button
-              onClick={() => setIsProfileSettingsOpen(true)}
+              onClick={() => {
+                if (mode === 'patient') {
+                  handleRequestCaregiverAccess(() => setIsProfileSettingsOpen(true));
+                } else {
+                  setIsProfileSettingsOpen(true);
+                }
+              }}
               className="w-8 h-8 rounded-full overflow-hidden border border-white"
+              aria-label="Profile settings"
             >
               <img
                 src={orientation?.avatar_url || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80'}
@@ -352,12 +373,21 @@ function App() {
             </button>
             <button
               onClick={() => {
-                setMode(mode === 'patient' ? 'caregiver' : 'patient');
                 setIsMobileMenuOpen(false);
+                if (mode === 'patient') {
+                  handleRequestCaregiverAccess();
+                } else {
+                  setMode('patient');
+                }
               }}
-              className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold bg-[#37384F] text-white mt-2"
+              className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold bg-[#37384F] text-white mt-2 flex items-center justify-between"
             >
-              Switch to {mode === 'patient' ? 'Caregiver Portal' : 'Patient View'}
+              <span>{mode === 'patient' ? 'Caregiver Access' : 'Return to Patient View'}</span>
+              {mode === 'patient' ? (
+                <Shield className="w-3.5 h-3.5 text-[#89BE88]" />
+              ) : (
+                <UserCheck className="w-3.5 h-3.5 text-emerald-300" />
+              )}
             </button>
           </div>
         )}
@@ -423,24 +453,26 @@ function App() {
                 </button>
               )}
 
-              {/* Mode Indicator Badge */}
-              <button
-                onClick={() => setMode(mode === 'patient' ? 'caregiver' : 'patient')}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#EAEAEC] hover:border-[#89BE88]/50 text-xs font-bold text-[#37384F] transition shadow-xs"
-                title="Switch mode"
-              >
-                {mode === 'caregiver' ? (
-                  <>
-                    <Shield className="w-3.5 h-3.5 text-[#89BE88]" />
-                    <span>Caregiver</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="w-2 h-2 rounded-full bg-[#89BE88]" />
-                    <span>Patient View</span>
-                  </>
-                )}
-              </button>
+              {/* Mode Indicator / Caregiver Access Badge */}
+              {mode === 'caregiver' ? (
+                <button
+                  onClick={() => setMode('patient')}
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#37384F] hover:bg-[#2A2B3D] text-white text-xs font-bold transition shadow-xs"
+                  title="Lock caregiver portal and return to patient view"
+                >
+                  <UserCheck className="w-3.5 h-3.5 text-emerald-300" />
+                  <span>Return to Patient View</span>
+                </button>
+              ) : (
+                <button
+                  onClick={() => handleRequestCaregiverAccess()}
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#EAEAEC] hover:border-[#89BE88] text-xs font-bold text-[#37384F] hover:text-[#4A7B49] transition shadow-xs"
+                  title="Caregiver Access (PIN required)"
+                >
+                  <Shield className="w-3.5 h-3.5 text-[#89BE88]" />
+                  <span>Caregiver Access</span>
+                </button>
+              )}
 
               {/* Toggle Contextual Right Panel */}
               <button
@@ -526,7 +558,7 @@ function App() {
                     setSelectedEra={setSelectedEra}
                     searchQuery={searchQuery}
                     setSearchQuery={setSearchQuery}
-                    onOpenAddModal={() => setIsAddModalOpen(true)}
+                    onOpenAddModal={mode === 'caregiver' ? () => setIsAddModalOpen(true) : null}
                     voiceEnabled={voiceEnabled}
                   />
                 )}
@@ -618,6 +650,21 @@ function App() {
         }}
         onProfileChanged={async () => {
           await loadAllData();
+        }}
+      />
+
+      {/* Caregiver PIN Access Modal */}
+      <CaregiverPinModal
+        isOpen={isPinModalOpen}
+        onClose={() => {
+          setIsPinModalOpen(false);
+          setPinCallback(null);
+        }}
+        onSuccess={() => {
+          setMode('caregiver');
+          if (pinCallback) {
+            pinCallback();
+          }
         }}
       />
     </div>

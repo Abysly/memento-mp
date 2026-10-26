@@ -7,9 +7,10 @@ from app.models.location import Location, Geofence
 from app.models.medication import Medication, MedicationLog
 
 def seed_database(db: Session):
-    # 1. Seed Patient Profiles
+    # 1. Seed Single Primary Patient Profile (id: 1)
     if db.query(PatientProfile).count() == 0:
         profile1 = PatientProfile(
+            id=1,
             full_name="Eleanor Vance",
             preferred_name="Eleanor",
             home_address="Maplewood Cottage, Room 14B, Seattle, WA",
@@ -23,47 +24,7 @@ def seed_database(db: Session):
             is_active=True,
             enabled_features='{"today":true,"memories":true,"people":true,"journey":true,"scanner":true,"companion":true,"games":true,"addMemory":true,"voice":true,"reassurance":true}'
         )
-        profile2 = PatientProfile(
-            full_name="Robert Vance",
-            preferred_name="Bob",
-            home_address="Sunnybrook Manor, Suite 204, Seattle, WA",
-            room_details="South-facing balcony with workshop bench",
-            emergency_contact_name="Sarah Vance",
-            emergency_contact_phone="(555) 234-5678",
-            emergency_contact_relation="Daughter",
-            caregiver_note="Hello Bob! It's a peaceful morning. Remember your favorite jazz record is right on the player stand.",
-            avatar_url="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80",
-            diagnosis_stage="Early Stage Memory Support",
-            is_active=False,
-            enabled_features='{"today":true,"memories":true,"people":true,"journey":true,"scanner":true,"companion":true,"games":true,"addMemory":true,"voice":true,"reassurance":true}'
-        )
         db.add(profile1)
-        db.add(profile2)
-        db.commit()
-    elif db.query(PatientProfile).count() == 1:
-        # Add secondary profile if only one profile exists
-        existing = db.query(PatientProfile).first()
-        if not existing.avatar_url:
-            existing.avatar_url = "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80"
-        if not existing.emergency_contact_relation:
-            existing.emergency_contact_relation = "Daughter"
-        if existing.is_active is None:
-            existing.is_active = True
-        profile2 = PatientProfile(
-            full_name="Robert Vance",
-            preferred_name="Bob",
-            home_address="Sunnybrook Manor, Suite 204, Seattle, WA",
-            room_details="South-facing balcony with workshop bench",
-            emergency_contact_name="Sarah Vance",
-            emergency_contact_phone="(555) 234-5678",
-            emergency_contact_relation="Daughter",
-            caregiver_note="Hello Bob! It's a peaceful morning. Remember your favorite jazz record is right on the player stand.",
-            avatar_url="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80",
-            diagnosis_stage="Early Stage Memory Support",
-            is_active=False,
-            enabled_features='{"today":true,"memories":true,"people":true,"journey":true,"scanner":true,"companion":true,"games":true,"addMemory":true,"voice":true,"reassurance":true}'
-        )
-        db.add(profile2)
         db.commit()
 
     # 2. Seed Daily Routines

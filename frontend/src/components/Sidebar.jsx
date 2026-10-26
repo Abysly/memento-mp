@@ -21,6 +21,7 @@ export default function Sidebar({
   setActiveTab,
   mode,
   setMode,
+  onRequestCaregiverAccess,
   onOpenGrounding,
   onOpenAddModal,
   onOpenProfileSettings,
@@ -130,18 +131,20 @@ export default function Sidebar({
           })
         )}
 
-        {/* Quick Add Memory Icon */}
-        <button
-          onClick={onOpenAddModal}
-          className="p-2.5 rounded-xl text-white/85 hover:text-white hover:bg-white/20 active:scale-95 transition-all duration-200 relative group"
-          title="Add a Memory"
-          aria-label="Add Memory"
-        >
-          <Plus className="w-5 h-5 stroke-[2]" />
-          <span className="absolute left-16 px-2.5 py-1 rounded-lg bg-[#37384F] text-white text-xs font-semibold whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity shadow-md z-50">
-            Add Memory
-          </span>
-        </button>
+        {/* Quick Add Memory Icon (Caregiver Mode Only) */}
+        {enabledFeatures.addMemory !== false && mode === 'caregiver' && (
+          <button
+            onClick={onOpenAddModal}
+            className="p-2.5 rounded-xl text-white/85 hover:text-white hover:bg-white/20 active:scale-95 transition-all duration-200 relative group"
+            title="Add a Memory"
+            aria-label="Add Memory"
+          >
+            <Plus className="w-5 h-5 stroke-[2]" />
+            <span className="absolute left-16 px-2.5 py-1 rounded-lg bg-[#37384F] text-white text-xs font-semibold whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity shadow-md z-50">
+              Add Memory
+            </span>
+          </button>
+        )}
       </nav>
 
       {/* Bottom Profile, Mode Switcher & Reassurance Actions */}
@@ -161,26 +164,46 @@ export default function Sidebar({
           </button>
         )}
 
-        {/* Mode Switcher Toggle (Caregiver vs Patient) */}
+        {/* Mode Switcher Toggle (Caregiver vs Patient with PIN prompt) */}
         <button
-          onClick={() => setMode(mode === 'patient' ? 'caregiver' : 'patient')}
+          onClick={() => {
+            if (mode === 'patient') {
+              if (onRequestCaregiverAccess) {
+                onRequestCaregiverAccess();
+              } else {
+                setMode('caregiver');
+              }
+            } else {
+              setMode('patient');
+            }
+          }}
           className={`p-2 rounded-xl transition-all relative group ${
             mode === 'caregiver'
               ? 'bg-[#37384F] text-white shadow-xs'
               : 'text-white/85 hover:text-white hover:bg-white/20'
           }`}
-          title={mode === 'patient' ? 'Switch to Caregiver Portal' : 'Switch to Patient View'}
+          title={mode === 'patient' ? 'Caregiver Access (PIN Required)' : 'Lock & Return to Patient View'}
           aria-label="Switch User Mode"
         >
           {mode === 'patient' ? <Shield className="w-5 h-5" /> : <UserCheck className="w-5 h-5 text-emerald-300" />}
           <span className="absolute left-16 px-2.5 py-1 rounded-lg bg-[#37384F] text-white text-xs font-semibold whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity shadow-md z-50">
-            {mode === 'patient' ? 'Caregiver Portal' : 'Patient View'}
+            {mode === 'patient' ? 'Caregiver Access' : 'Return to Patient View'}
           </span>
         </button>
 
         {/* Patient Profile Avatar Circle */}
         <button
-          onClick={onOpenProfileSettings}
+          onClick={() => {
+            if (mode === 'patient') {
+              if (onRequestCaregiverAccess) {
+                onRequestCaregiverAccess(() => onOpenProfileSettings && onOpenProfileSettings());
+              } else {
+                onOpenProfileSettings && onOpenProfileSettings();
+              }
+            } else {
+              onOpenProfileSettings && onOpenProfileSettings();
+            }
+          }}
           className="w-10 h-10 rounded-full border-2 border-white/80 overflow-hidden hover:scale-105 hover:border-white transition-all duration-200 shadow-sm relative group focus:outline-none focus:ring-2 focus:ring-white"
           title={`Profile Settings (${patientName || 'Patient'})`}
           aria-label="Open Profile Settings"
