@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import PhotoReviewWorkflow from './PhotoReviewWorkflow';
 import {
   ScanFace,
   Upload,
@@ -12,6 +13,7 @@ import { getSampleImages, recognizeFace, formatImageUrl } from '../services/api'
 import { speakText, stopSpeech } from '../utils/speech';
 
 export default function FaceScanner({ onNavigateToPerson }) {
+  const [activeScannerView, setActiveScannerView] = useState('scan');
   const [sampleImages, setSampleImages] = useState([]);
   const [selectedSample, setSelectedSample] = useState(null);
   const [uploadedFile, setUploadedFile] = useState(null);
@@ -124,6 +126,25 @@ export default function FaceScanner({ onNavigateToPerson }) {
           Pick a family photo or upload any picture. Memento will recognize familiar loved ones and remind you who they are.
         </p>
       </div>
+
+      <div className="flex gap-2 border-b border-[#EAEAEC] pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveScannerView('scan')}
+          className={`rounded-xl px-4 py-2 text-xs font-bold transition ${activeScannerView === 'scan' ? 'bg-[#89BE88] text-white' : 'bg-white text-[#37384F] hover:bg-[#F7F7F5]'}`}
+        >
+          Scan a Photo
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveScannerView('review')}
+          className={`rounded-xl px-4 py-2 text-xs font-bold transition ${activeScannerView === 'review' ? 'bg-[#89BE88] text-white' : 'bg-white text-[#37384F] hover:bg-[#F7F7F5]'}`}
+        >
+          Review & Confirm Faces
+        </button>
+      </div>
+
+      {activeScannerView === 'review' ? <PhotoReviewWorkflow /> : <>
 
       {/* Sample Gallery Card */}
       <div className="bg-white rounded-2xl p-5 border border-[#EAEAEC] shadow-[0_2px_12px_rgba(55,56,79,0.02)] space-y-3">
@@ -323,6 +344,7 @@ export default function FaceScanner({ onNavigateToPerson }) {
           </div>
         </div>
       </div>
+      </>}
     </div>
   );
 }

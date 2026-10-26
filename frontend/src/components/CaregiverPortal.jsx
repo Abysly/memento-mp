@@ -14,7 +14,6 @@ import {
   Heart,
   Plus,
   Settings,
-  ScanFace,
   ShieldAlert,
   X,
   RefreshCw,
@@ -32,7 +31,6 @@ import {
 } from '../services/api';
 import CaregiverMedicationTab from './CaregiverMedicationTab';
 import RoutineCalendar from './RoutineCalendar';
-import PhotoReviewWorkflow from './PhotoReviewWorkflow';
 import { calculateAgeFromDob } from './ProfileSettingsModal';
 import CaregiverPinSettingsModal from './CaregiverPinSettingsModal';
 
@@ -431,17 +429,6 @@ export default function CaregiverPortal({
         >
           <Calendar className="w-3.5 h-3.5" />
           <span>Routines & Calendar</span>
-        </button>
-        <button
-          onClick={() => setActiveSubTab('photo-review')}
-          className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
-            activeSubTab === 'photo-review'
-              ? 'bg-[#89BE88] text-white shadow-xs'
-              : 'text-[#37384F] hover:bg-[#F7F7F5]'
-          }`}
-        >
-          <ScanFace className="w-3.5 h-3.5" />
-          <span>Photo Review</span>
         </button>
       </div>
 
@@ -926,11 +913,6 @@ export default function CaregiverPortal({
           mode="caregiver"
           onOpenLocation={onOpenLocation}
         />
-      )}
-
-      {/* Tab 6: Photo Review (Caregiver Face Recognition Engine) */}
-      {activeSubTab === 'photo-review' && (
-        <PhotoReviewWorkflow />
       )}
 
       {/* Delete / Reset All Patient Data Confirmation Modal */}

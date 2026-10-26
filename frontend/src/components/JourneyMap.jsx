@@ -111,6 +111,21 @@ const createHomeIcon = () => {
   });
 };
 
+const createSavedMarkerIcon = (sourceType) => {
+  const isEvent = sourceType === 'event';
+  const color = isEvent ? '#dc2626' : '#2563eb';
+  const symbol = isEvent
+    ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="20" height="20" fill="white"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>';
+  return L.divIcon({
+    className: 'saved-record-marker',
+    html: `<div style="width:38px;height:38px;border-radius:50%;background:${color};border:3px solid white;box-shadow:0 3px 8px rgba(15,23,42,.35);display:flex;align-items:center;justify-content:center">${symbol}</div>`,
+    iconSize: [38, 38],
+    iconAnchor: [19, 19],
+    popupAnchor: [0, -19],
+  });
+};
+
 // Helper component to auto-pan / fit bounds
 function MapAutoBounds({ bounds, center, target, onTargetApplied }) {
   const map = useMap();
@@ -880,7 +895,7 @@ export default function JourneyMap({ orientation, voiceEnabled = true, onOpenMar
               onTargetApplied={focusCoordinates ? onFocusApplied : undefined}
             />
             {searchCoords && <Marker position={searchCoords}><Popup><div className="space-y-1"><div className="text-sm font-semibold">Map search result</div><div className="text-xs font-mono text-slate-500">{searchCoords[0].toFixed(6)}, {searchCoords[1].toFixed(6)}</div><div className="flex gap-3 pt-1"><button className="text-xs font-bold text-slate-700" onClick={() => copyMarkerCoordinates({ latitude: searchCoords[0], longitude: searchCoords[1] })}>Copy coordinates</button><a className="text-xs font-bold text-blue-700" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${searchCoords[0]},${searchCoords[1]}`)}`} target="_blank" rel="noopener noreferrer">Open in Google Maps</a></div></div></Popup></Marker>}
-            {savedMarkers.map((saved) => <Marker key={`${saved.source_type}-${saved.id}`} position={[saved.latitude, saved.longitude]}>
+            {savedMarkers.map((saved) => <Marker key={`${saved.source_type}-${saved.id}`} position={[saved.latitude, saved.longitude]} icon={createSavedMarkerIcon(saved.source_type)}>
               <Popup><div className="min-w-40 space-y-1"><div className="font-bold text-slate-900">{saved.title}</div><div className="text-xs text-slate-500">{saved.location || (saved.source_type === 'event' ? saved.event_date : saved.date_occurred) || (saved.source_type === 'event' ? 'Calendar event' : 'Memory')}</div><div className="text-xs font-mono text-slate-500">{Number(saved.latitude).toFixed(6)}, {Number(saved.longitude).toFixed(6)}</div><div className="flex flex-wrap gap-x-3 gap-y-1 pt-1"><button className="text-xs font-bold text-emerald-700" onClick={() => onOpenMarker?.(saved)}>Open {saved.source_type === 'event' ? 'event' : 'memory'}</button><button className="text-xs font-bold text-slate-700" onClick={() => copyMarkerCoordinates(saved)}>Copy coordinates</button><a className="text-xs font-bold text-blue-700" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${saved.latitude},${saved.longitude}`)}`} target="_blank" rel="noopener noreferrer">Open in Google Maps</a><button className="text-xs font-bold text-rose-600" onClick={() => removeSavedMarker(saved)}>Remove pin</button></div></div></Popup>
             </Marker>)}
 

@@ -8,6 +8,7 @@ export const DEFAULT_FEATURES = {
   companion: true,
   games: true,
   addMemory: true,
+  addLovedOnes: true,
   voice: true,
   reassurance: true,
 };

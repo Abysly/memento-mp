@@ -8,7 +8,9 @@ from app.core.database import get_db
 from app.models.memory import Memory
 from app.schemas.memory import MemoryCreate, MemoryResponse
 from app.services.companion_service import companion_service
-from app.services.face_service import face_service, BASE_DIR
+from app.services.face_service import BASE_DIR
+from app.services.recognition_engine import get_engine
+from app.services.memento_recognition import load_store
 from app.services.exif_service import exif_service
 
 router = APIRouter(prefix="/memories", tags=["memories"])
@@ -101,7 +103,7 @@ def delete_memory(memory_id: int, db: Session = Depends(get_db)):
     return {"status": "deleted", "id": memory_id}
 
 @router.post("/upload")
-async def upload_memory_photo(file: UploadFile = File(...), db: Session = Depends(get_db)):
+async def upload_memory_photo(file: UploadFile = File(...)):
     """
     Caregiver portal photo upload: saves photo to media storage,
     runs face recognition to automatically discover and tag people in the photo!
@@ -116,16 +118,26 @@ async def upload_memory_photo(file: UploadFile = File(...), db: Session = Depend
 
     image_url = f"/static/uploads/{safe_filename}"
 
-    # Auto face recognition to detect and tag familiar people
+    # Use the same confirmed face references used by Face Recognition Scanner.
     detected_people = []
     try:
-        results = face_service.recognize_faces(content, db=db)
-        for face in results.get("detected_faces", []):
-            if face.get("name") and face["name"] != "Unknown":
-                rel = face.get("relationship", "")
-                label = f"{face['name']} ({rel})" if rel else face["name"]
-                if label not in detected_people:
-                    detected_people.append(label)
+        engine = get_engine()
+        known_faces = engine.detect_faces(dest_path)
+        store = load_store()
+        for face in known_faces:
+            match = engine._match_known_people(face["embedding"], store)
+            if not match or match["score"] < engine.match_threshold:
+                continue
+            if match.get("is_patient"):
+                continue
+            person = next(
+                (entry for entry in store.get("people", []) if entry["id"] == match["person_id"]),
+                {},
+            )
+            rel = person.get("relationship", "")
+            label = f"{match['name']} ({rel})" if rel else match["name"]
+            if label.casefold() not in {existing.casefold() for existing in detected_people}:
+                detected_people.append(label)
     except Exception as e:
         print(f"Face auto-tagging error: {e}")
 

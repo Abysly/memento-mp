@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import ContextualRightPanel from './components/ContextualRightPanel';
 import OrientationBoard from './components/OrientationBoard';
@@ -79,6 +79,8 @@ function App() {
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [activeReminders, setActiveReminders] = useState([]);
+  const [reminderToasts, setReminderToasts] = useState([]);
+  const seenReminderIds = useRef(new Set());
 
   // Initial data fetch
   useEffect(() => {
@@ -130,6 +132,15 @@ function App() {
         const due = await getDueReminders();
         if (isMounted && Array.isArray(due) && due.length > 0) {
           setActiveReminders(due);
+          const fresh = due.filter((reminder) => !seenReminderIds.current.has(reminder.id));
+          fresh.forEach((reminder) => seenReminderIds.current.add(reminder.id));
+          if (fresh.length) {
+            const expiresAt = Date.now() + 30_000;
+            setReminderToasts((previous) => [
+              ...previous,
+              ...fresh.map((reminder) => ({ ...reminder, expiresAt })),
+            ]);
+          }
         }
       } catch (err) {
         // Silently catch polling error
@@ -138,9 +149,13 @@ function App() {
 
     checkReminders();
     const interval = setInterval(checkReminders, 45000);
+    const toastExpiryInterval = setInterval(() => {
+      setReminderToasts((previous) => previous.filter((reminder) => reminder.expiresAt > Date.now()));
+    }, 1000);
     return () => {
       isMounted = false;
       clearInterval(interval);
+      clearInterval(toastExpiryInterval);
     };
   }, []);
 
@@ -148,6 +163,7 @@ function App() {
     try {
       await dismissReminder(remId);
       setActiveReminders((prev) => prev.filter((r) => r.id !== remId));
+      setReminderToasts((prev) => prev.filter((r) => r.id !== remId));
     } catch (err) {
       console.error('Error dismissing reminder:', err);
     }
@@ -675,7 +691,7 @@ function App() {
                     setSelectedEra={setSelectedEra}
                     searchQuery={searchQuery}
                     setSearchQuery={setSearchQuery}
-                    onOpenAddModal={mode === 'caregiver' ? () => setIsAddModalOpen(true) : null}
+                    onOpenAddModal={enabledFeatures.addMemory !== false ? () => setIsAddModalOpen(true) : null}
                     voiceEnabled={voiceEnabled}
                   />
                 )}
@@ -685,6 +701,8 @@ function App() {
                     people={people}
                     patientProfile={orientation}
                     onFilterMemoriesByPerson={handleFilterMemoriesByPerson}
+                    onDataChanged={loadAllData}
+                    canPatientAddLovedOnes={enabledFeatures.addLovedOnes !== false}
                   />
                 )}
 
@@ -704,7 +722,7 @@ function App() {
                 {(activeTab === 'quiz' || activeTab === 'games') && (
                   <MemoryGamesHub
                     onNavigateTab={setActiveTab}
-                    onOpenAddModal={() => setIsAddModalOpen(true)}
+                    onOpenAddModal={enabledFeatures.addMemory !== false ? () => setIsAddModalOpen(true) : null}
                     voiceEnabled={voiceEnabled}
                     patientProfile={orientation}
                   />
@@ -734,6 +752,33 @@ function App() {
             />
           </div>
         )}
+
+      {/* Add Memory Modal */}
+      <div className="fixed bottom-5 right-5 z-[100] w-[min(24rem,calc(100vw-2.5rem))] space-y-3" aria-live="polite" aria-atomic="false">
+        {reminderToasts.map((reminder) => (
+          <div key={reminder.id} role="status" className="rounded-2xl border border-[#DCEBDD] bg-white p-4 shadow-[0_8px_30px_rgba(55,56,79,0.16)] animate-fade-in">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#89BE88]/15 text-[#4A7B49]">
+                <Bell className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold uppercase tracking-wide text-[#4A7B49]">Schedule reminder</p>
+                <p className="mt-1 text-sm font-bold text-[#37384F]">{reminder.title}</p>
+                {reminder.scheduled_time && <p className="mt-0.5 text-xs font-semibold text-[#6AA869]">{reminder.scheduled_time}</p>}
+                {reminder.description && <p className="mt-1 text-xs text-[#7B8292]">{reminder.description}</p>}
+              </div>
+              <button
+                type="button"
+                onClick={() => setReminderToasts((previous) => previous.filter((item) => item.id !== reminder.id))}
+                className="rounded-full p-1 text-[#9AA5B5] hover:bg-[#F7F7F5] hover:text-[#37384F]"
+                aria-label="Close reminder"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
 
       {/* Add Memory Modal */}
       <AddMemoryModal

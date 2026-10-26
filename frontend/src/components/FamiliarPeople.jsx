@@ -9,17 +9,25 @@ import {
   BookOpen,
   GitFork,
   LayoutGrid,
+  Plus,
+  X,
 } from 'lucide-react';
-import { formatImageUrl, getFamilyTree } from '../services/api';
+import { createPerson, formatImageUrl, getFamilyTree } from '../services/api';
 import { speakText, stopSpeech } from '../utils/speech';
 import FamilyTreeGraph from './FamilyTreeGraph';
 
-export default function FamiliarPeople({ people = [], patientProfile, onFilterMemoriesByPerson }) {
+export default function FamiliarPeople({ people = [], patientProfile, onFilterMemoriesByPerson, onDataChanged, canPatientAddLovedOnes = true }) {
   const [speakingPersonId, setSpeakingPersonId] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeView, setActiveView] = useState('tree'); // 'tree' | 'grid'
   const [treeData, setTreeData] = useState(null);
   const [isLoadingTree, setIsLoadingTree] = useState(true);
+  const [isAddPersonOpen, setIsAddPersonOpen] = useState(false);
+  const [newPersonName, setNewPersonName] = useState('');
+  const [newPersonRelationship, setNewPersonRelationship] = useState('');
+  const [newPersonBio, setNewPersonBio] = useState('');
+  const [isSavingPerson, setIsSavingPerson] = useState(false);
+  const [personFormError, setPersonFormError] = useState('');
 
   useEffect(() => {
     loadTreeData();
@@ -54,6 +62,33 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
     );
   };
 
+  const handleAddPerson = async (event) => {
+    event.preventDefault();
+    if (!newPersonName.trim() || !newPersonRelationship.trim()) return;
+    setIsSavingPerson(true);
+    setPersonFormError('');
+    try {
+      await createPerson({
+        name: newPersonName.trim(),
+        relationship: newPersonRelationship.trim(),
+        bio: newPersonBio.trim(),
+        photo_url: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80',
+        last_seen: 'Recently',
+      });
+      setNewPersonName('');
+      setNewPersonRelationship('');
+      setNewPersonBio('');
+      setIsAddPersonOpen(false);
+      await loadTreeData();
+      onDataChanged?.();
+    } catch (err) {
+      console.error('Error adding loved one:', err);
+      setPersonFormError('Could not add this loved one. Please try again.');
+    } finally {
+      setIsSavingPerson(false);
+    }
+  };
+
   const filteredPeople = people.filter(
     (p) =>
       p.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -63,26 +98,38 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
   return (
     <div className="space-y-6 animate-fade-in select-none">
       {/* Header and View Switcher */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#89BE88]/15 text-[#4A7B49] text-xs font-bold mb-1.5">
-            <Heart className="w-3.5 h-3.5 fill-[#89BE88] text-[#89BE88]" />
-            <span>Familiar Loved Ones</span>
+      <div className="flex flex-col items-start gap-4">
+        <div className="flex w-full items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#89BE88]/15 text-[#4A7B49] text-xs font-bold mb-1.5">
+              <Heart className="w-3.5 h-3.5 fill-[#89BE88] text-[#89BE88]" />
+              <span>Familiar Loved Ones</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#37384F] tracking-tight">
+              Who's Who: Family & Companions
+            </h2>
+            <p className="text-xs sm:text-sm text-[#9AA5B5] mt-0.5">
+              Family tree connections, loved ones' profiles, and contact details.
+            </p>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#37384F] tracking-tight">
-            Who's Who: Family & Companions
-          </h2>
-          <p className="text-xs sm:text-sm text-[#9AA5B5] mt-0.5">
-            Family tree connections, loved ones' profiles, and contact details.
-          </p>
+          {canPatientAddLovedOnes && (
+            <button
+              type="button"
+              onClick={() => setIsAddPersonOpen(true)}
+              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-[#89BE88] px-4 py-2.5 text-xs sm:text-sm font-bold text-white transition hover:bg-[#7FAF7E]"
+            >
+              <Plus className="h-4 w-4" />
+              Add loved one
+            </button>
+          )}
         </div>
 
-        {/* View Switcher Toggle & Search */}
+        {/* Add Loved One and View Switcher */}
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center bg-white p-1 rounded-2xl border border-[#EAEAEC] shadow-xs text-xs font-bold">
+          <div className="flex shrink-0 items-center whitespace-nowrap bg-white p-1 rounded-2xl border border-[#EAEAEC] shadow-xs text-xs font-bold">
             <button
               onClick={() => setActiveView('tree')}
-              className={`px-3.5 py-1.5 rounded-xl transition flex items-center gap-1.5 ${
+              className={`min-w-[6.5rem] justify-center px-3.5 py-1.5 rounded-xl transition flex items-center gap-1.5 ${
                 activeView === 'tree'
                   ? 'bg-[#89BE88] text-white shadow-xs'
                   : 'text-[#37384F] hover:bg-[#F7F7F5]'
@@ -93,7 +140,7 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
             </button>
             <button
               onClick={() => setActiveView('grid')}
-              className={`px-3.5 py-1.5 rounded-xl transition flex items-center gap-1.5 ${
+              className={`min-w-[6.5rem] justify-center px-3.5 py-1.5 rounded-xl transition flex items-center gap-1.5 ${
                 activeView === 'grid'
                   ? 'bg-[#89BE88] text-white shadow-xs'
                   : 'text-[#37384F] hover:bg-[#F7F7F5]'
@@ -104,20 +151,50 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
             </button>
           </div>
 
-          {activeView === 'grid' && (
-            <div className="relative max-w-xs w-full">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#9AA5B5]" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search loved ones..."
-                className="w-full pl-9 pr-3 py-1.5 bg-white border border-[#EAEAEC] rounded-xl text-xs text-[#37384F] placeholder-[#9AA5B5] focus:outline-none focus:ring-1 focus:ring-[#89BE88]"
-              />
-            </div>
-          )}
         </div>
+        {activeView === 'grid' && (
+          <div className="relative max-w-xs w-full">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#9AA5B5]" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search loved ones..."
+              className="w-full pl-9 pr-3 py-1.5 bg-white border border-[#EAEAEC] rounded-xl text-xs text-[#37384F] placeholder-[#9AA5B5] focus:outline-none focus:ring-1 focus:ring-[#89BE88]"
+            />
+          </div>
+        )}
       </div>
+
+      {canPatientAddLovedOnes && isAddPersonOpen && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#37384F]/40 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsAddPersonOpen(false); }}>
+          <form onSubmit={handleAddPerson} className="w-full max-w-md space-y-4 rounded-2xl border border-[#EAEAEC] bg-white p-5 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="add-loved-one-title">
+            <div className="flex items-center justify-between">
+              <h3 id="add-loved-one-title" className="text-lg font-bold text-[#37384F]">Add a loved one</h3>
+              <button type="button" onClick={() => setIsAddPersonOpen(false)} className="rounded-full p-1 text-[#9AA5B5] hover:bg-[#F7F7F5]" aria-label="Close">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <label className="block space-y-1 text-xs font-semibold text-[#37384F]">
+              Name <span className="text-rose-500">*</span>
+              <input autoFocus required value={newPersonName} onChange={(event) => setNewPersonName(event.target.value)} className="w-full rounded-xl border border-[#EAEAEC] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#89BE88]/50" placeholder="Their name" />
+            </label>
+            <label className="block space-y-1 text-xs font-semibold text-[#37384F]">
+              Relationship <span className="text-rose-500">*</span>
+              <input required value={newPersonRelationship} onChange={(event) => setNewPersonRelationship(event.target.value)} className="w-full rounded-xl border border-[#EAEAEC] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#89BE88]/50" placeholder="For example, daughter or friend" />
+            </label>
+            <label className="block space-y-1 text-xs font-semibold text-[#37384F]">
+              A little about them
+              <textarea value={newPersonBio} onChange={(event) => setNewPersonBio(event.target.value)} rows={3} className="w-full resize-y rounded-xl border border-[#EAEAEC] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#89BE88]/50" placeholder="Anything that helps remember them" />
+            </label>
+            {personFormError && <p role="alert" className="text-xs text-rose-600">{personFormError}</p>}
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setIsAddPersonOpen(false)} className="rounded-xl border border-[#EAEAEC] px-4 py-2 text-xs font-bold text-[#37384F] hover:bg-[#F7F7F5]">Cancel</button>
+              <button type="submit" disabled={isSavingPerson} className="rounded-xl bg-[#89BE88] px-4 py-2 text-xs font-bold text-white hover:bg-[#7FAF7E] disabled:opacity-60">{isSavingPerson ? 'Saving…' : 'Add loved one'}</button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Main View Area */}
       {people.length === 0 ? (

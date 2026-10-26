@@ -92,10 +92,17 @@ const FEATURE_DEFINITIONS = [
   },
   {
     id: 'addMemory',
-    title: 'Quick Add Memory Button',
-    description: 'Allows rapid photo and audio memory creation directly from the navigation bar.',
+    title: 'Patient can add memories',
+    description: 'Allow the patient to add new memories to the Memory Vault.',
     icon: PlusCircle,
     color: 'text-amber-600 bg-amber-50 border-amber-200',
+  },
+  {
+    id: 'addLovedOnes',
+    title: 'Patient can add loved ones',
+    description: 'Allow the patient to add people to Who’s Who.',
+    icon: Users,
+    color: 'text-blue-600 bg-blue-50 border-blue-200',
   },
   {
     id: 'voice',

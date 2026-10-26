@@ -23,6 +23,21 @@ import { toggleRoutine, formatImageUrl, getMergedSchedule } from '../services/ap
 import { speakText, stopSpeech } from '../utils/speech';
 import MedicationTracker from './MedicationTracker';
 
+function parseScheduleMinutes(value) {
+  if (!value) return null;
+  const match = String(value).trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+  if (!match) return null;
+  let hours = Number(match[1]);
+  const minutes = Number(match[2] || 0);
+  const meridiem = match[3]?.toUpperCase();
+  if (minutes > 59) return null;
+  if (meridiem) {
+    if (hours < 1 || hours > 12) return null;
+    hours = (hours % 12) + (meridiem === 'PM' ? 12 : 0);
+  } else if (hours > 23) return null;
+  return hours * 60 + minutes;
+}
+
 export default function OrientationBoard({
   orientation,
   setOrientation,
@@ -34,16 +49,28 @@ export default function OrientationBoard({
 }) {
   const [isReadingNote, setIsReadingNote] = useState(false);
   const [todayNotes, setTodayNotes] = useState([]);
+  const [todaySchedule, setTodaySchedule] = useState({ items: [], notes: [] });
+  const [currentTime, setCurrentTime] = useState(() => new Date());
 
   useEffect(() => {
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const timer = setInterval(() => setCurrentTime(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const scheduleDate = `${currentTime.getFullYear()}-${String(currentTime.getMonth() + 1).padStart(2, '0')}-${String(currentTime.getDate()).padStart(2, '0')}`;
+
+  useEffect(() => {
     let active = true;
-    getMergedSchedule(today)
-      .then((schedule) => { if (active) setTodayNotes(schedule?.notes || []); })
+    getMergedSchedule(scheduleDate)
+      .then((schedule) => {
+        if (active) {
+          setTodaySchedule(schedule || { items: [], notes: [] });
+          setTodayNotes(schedule?.notes || []);
+        }
+      })
       .catch((err) => console.error('Could not load today\'s calendar notes:', err));
     return () => { active = false; };
-  }, [orientation?.id]);
+  }, [orientation?.id, scheduleDate]);
 
   const handleToggle = async (routineId) => {
     try {
@@ -80,7 +107,24 @@ export default function OrientationBoard({
   const lovedOnesList = people.slice(0, 3);
 
   // Time of day emblem
-  const timeOfDay = orientation?.time_of_day || 'Morning';
+  const currentHour = currentTime.getHours();
+  const timeOfDay = currentHour < 12 ? 'Morning' : currentHour < 17 ? 'Afternoon' : currentHour < 21 ? 'Evening' : 'Night';
+  const scheduleEntries = (todaySchedule.items || []).filter((item) => item.item_type !== 'note').map((item) => ({
+    ...item,
+    scheduleMinute: parseScheduleMinutes(item.start_time || item.time_str),
+  })).filter((item) => item.scheduleMinute != null);
+  const routineMomentCount = scheduleEntries.filter((item) => item.is_recurring || item.item_type === 'recurring_routine').length;
+  const eventMomentCount = scheduleEntries.length - routineMomentCount;
+  const scheduleCounts = [0, 0, 0, 0];
+  scheduleEntries.forEach((item) => {
+    scheduleCounts[Math.min(3, Math.floor(item.scheduleMinute / 360))] += 1;
+  });
+  const maxScheduleCount = Math.max(1, ...scheduleCounts);
+  const currentMinute = currentHour * 60 + currentTime.getMinutes();
+  const currentX = 10 + (currentMinute / 1440) * 180;
+  const flowSegment = Math.min(3, Math.floor(currentMinute / 360));
+  const currentY = 62 - (scheduleCounts[flowSegment] / maxScheduleCount) * 36;
+  const currentTimeLabel = currentTime.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
   return (
     <div className="space-y-6 animate-fade-in select-none">
@@ -89,7 +133,7 @@ export default function OrientationBoard({
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#89BE88]/15 text-[#4A7B49] text-xs font-bold">
             <Calendar className="w-3.5 h-3.5 text-[#6AA869]" />
-            <span>Memento Compass • {orientation?.date_display || 'Today'}</span>
+            <span>Memento Compass • {currentTime.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-[#37384F] tracking-tight">
             Good {timeOfDay}{orientation?.preferred_name ? `, ${orientation.preferred_name}` : ''}
@@ -97,7 +141,7 @@ export default function OrientationBoard({
           <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-[#9AA5B5] pt-0.5">
             <span className="flex items-center gap-1.5 font-medium text-[#37384F]">
               <Clock className="w-3.5 h-3.5 text-[#89BE88]" />
-              {orientation?.time_display || 'Current Time'}
+              {currentTime.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
             </span>
             {orientation?.home_address && (
               <>
@@ -223,7 +267,7 @@ export default function OrientationBoard({
           </div>
         </div>
 
-        {/* Metric Card 3: Daily Timeline / Analytics Curve */}
+        {/* Metric Card 3: Live, schedule-aware daily flow */}
         <div className="bg-white rounded-2xl border border-[#EAEAEC] p-5 shadow-[0_2px_12px_rgba(55,56,79,0.02)] flex flex-col justify-between min-h-[210px]">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[#37384F]">Daily Schedule Flow</span>
@@ -232,44 +276,39 @@ export default function OrientationBoard({
             </span>
           </div>
 
-          {/* Gentle Smooth SVG Curve with Active Marker (Matching reference screenshot) */}
+          {/* Scheduled activity by six-hour block with a live current-time marker */}
           <div className="relative w-full h-24 my-2">
             <svg className="w-full h-full overflow-visible" viewBox="0 0 200 80">
-              <path
-                d="M 10 60 Q 55 45, 95 65 T 150 25 T 190 40"
-                fill="none"
-                stroke="#89BE88"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-              <path
-                d="M 10 60 Q 55 45, 95 65 T 150 25 T 190 40 L 190 80 L 10 80 Z"
-                fill="url(#greenFade)"
-                opacity="0.25"
-              />
-              <defs>
-                <linearGradient id="greenFade" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#89BE88" />
-                  <stop offset="100%" stopColor="#89BE88" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              {/* Highlight active dot */}
-              <circle cx="150" cy="25" r="4.5" fill="#37384F" stroke="#ffffff" strokeWidth="2" />
+              <line x1="10" x2="190" y1="62" y2="62" stroke="#EAEAEC" strokeWidth="1" />
+              {scheduleCounts.map((count, index) => {
+                const height = (count / maxScheduleCount) * 36;
+                return <rect key={`flow-block-${index}`} x={12 + index * 45} y={62 - height} width="41" height={height} rx="3" fill="#89BE88" opacity={count ? 0.75 : 0}><title>{count} scheduled {count === 1 ? 'moment' : 'moments'} in this six-hour block</title></rect>;
+              })}
+              {scheduleEntries.map((item) => {
+                const x = 10 + (item.scheduleMinute / 1440) * 180;
+                return <circle key={`${item.item_type || 'note'}-${item.id}`} cx={x} cy="73" r="2.5" fill={item.completed ? '#059669' : '#64748b'}><title>{item.title}</title></circle>;
+              })}
+              <line x1={currentX} x2={currentX} y1="10" y2="76" stroke="#37384F" strokeWidth="1" strokeDasharray="3 3" opacity="0.55" />
+              <circle cx={currentX} cy={currentY} r="4.5" fill="#37384F" stroke="#ffffff" strokeWidth="2"><title>Now: {currentTimeLabel}</title></circle>
             </svg>
 
-            {/* Floating Tooltip Pill (matching screenshot's dark pill) */}
-            <div className="absolute top-1 left-[68%] -translate-x-1/2 bg-[#37384F] text-white text-[10px] font-bold px-2 py-0.5 rounded-md shadow-xs">
-              Active Now
+            {/* Floating label follows the live current-time marker */}
+            <div className="absolute top-0 -translate-x-1/2 bg-[#37384F] text-white text-[10px] font-bold px-2 py-0.5 rounded-md shadow-xs whitespace-nowrap" style={{ left: `${(currentX / 200) * 100}%` }}>
+              Now · {currentTimeLabel}
             </div>
           </div>
 
           {/* Horizontal Timeline labels */}
           <div className="flex items-center justify-between text-[11px] text-[#9AA5B5] font-medium pt-1 border-t border-[#EAEAEC]">
-            <span>Morning</span>
-            <span>Afternoon</span>
-            <span className="font-bold text-[#37384F]">Evening</span>
-            <span>Night</span>
+            <span>12 AM</span>
+            <span>6 AM</span>
+            <span>12 PM</span>
+            <span>6 PM</span>
+            <span>12 AM</span>
           </div>
+          <p className="text-center text-[10px] text-[#9AA5B5]">
+            {routineMomentCount} {routineMomentCount === 1 ? 'routine' : 'routines'} · {eventMomentCount} {eventMomentCount === 1 ? 'event' : 'events'}
+          </p>
         </div>
       </div>
 
