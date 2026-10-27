@@ -9,7 +9,6 @@ import {
   CloudSun,
   Volume2,
   AlertTriangle,
-  BellRing,
   XCircle,
 } from 'lucide-react';
 import { getTodayMedications, takeMedication, undoMedication, missMedication } from '../services/api';
@@ -133,12 +132,6 @@ export default function MedicationTracker({ voiceEnabled }) {
     const scheduled = getScheduledDateTime(medication.scheduled_time, now);
     return scheduled && now.getTime() - scheduled.getTime() >= 30 * 60 * 1000;
   });
-  const upcomingMedications = pendingMedications.filter((medication) => {
-    const scheduled = getScheduledDateTime(medication.scheduled_time, now);
-    if (!scheduled) return false;
-    const minutesUntil = (scheduled.getTime() - now.getTime()) / 60000;
-    return minutesUntil > 0 && minutesUntil <= 5;
-  });
 
   return (
     <div className="bg-white rounded-2xl p-6 border border-[#EAEAEC] shadow-[0_2px_12px_rgba(55,56,79,0.02)]">
@@ -183,16 +176,6 @@ export default function MedicationTracker({ voiceEnabled }) {
             </div>
           </div>
         </section>
-      )}
-
-      {upcomingMedications.length > 0 && (
-        <div role="status" className="mb-5 flex items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
-          <BellRing className="h-5 w-5 shrink-0 text-amber-600" />
-          <div>
-            <p className="text-sm font-bold">Medication reminder · due in 5 minutes</p>
-            <p className="text-xs">{upcomingMedications.map((medication) => medication.name).join(', ')}</p>
-          </div>
-        </div>
       )}
 
       {totalCount === 0 ? (

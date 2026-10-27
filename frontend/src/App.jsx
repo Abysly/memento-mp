@@ -47,6 +47,7 @@ import {
 import { stopSpeech } from './utils/speech';
 
 const getLocalDateString = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const getLocalDateTimeString = (date) => `${getLocalDateString(date)}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}:${String(date.getSeconds()).padStart(2, '0')}`;
 
 function getMedicationScheduleTime(timeValue, date) {
   const match = String(timeValue || '').trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/i);
@@ -104,7 +105,6 @@ function App() {
   const [unconfirmedMedicationAlerts, setUnconfirmedMedicationAlerts] = useState([]);
   const [caregiverMedicationHistoryRequest, setCaregiverMedicationHistoryRequest] = useState(0);
   const seenReminderIds = useRef(new Set());
-  const sentMedicationNotifications = useRef(new Set());
   const sentUnconfirmedMedicationNotifications = useRef(new Set());
   const dismissedMedicationAlertKeys = useRef(new Set());
 
@@ -155,17 +155,27 @@ function App() {
     let isMounted = true;
     const checkReminders = async () => {
       try {
-        const due = await getDueReminders();
-        if (isMounted && Array.isArray(due) && due.length > 0) {
-          setActiveReminders(due);
-          const fresh = due.filter((reminder) => !seenReminderIds.current.has(reminder.id));
-          fresh.forEach((reminder) => seenReminderIds.current.add(reminder.id));
-          if (fresh.length) {
-            const expiresAt = Date.now() + 30_000;
-            setReminderToasts((previous) => [
-              ...previous,
-              ...fresh.map((reminder) => ({ ...reminder, expiresAt })),
-            ]);
+        const due = await getDueReminders(getLocalDateTimeString(new Date()));
+        if (!isMounted || !Array.isArray(due)) return;
+        setActiveReminders(due);
+        const fresh = due.filter((reminder) => !seenReminderIds.current.has(reminder.id));
+        fresh.forEach((reminder) => seenReminderIds.current.add(reminder.id));
+        if (fresh.length) {
+          setReminderToasts((previous) => [
+            ...previous,
+            ...fresh,
+          ]);
+          if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+            fresh.forEach((reminder) => {
+              const notification = new Notification(reminder.title, {
+                body: reminder.message || reminder.reminder_time || 'A reminder is due now.',
+                tag: `memento-reminder-${reminder.id}`,
+              });
+              notification.onclick = () => {
+                window.focus();
+                notification.close();
+              };
+            });
           }
         }
       } catch (err) {
@@ -175,13 +185,16 @@ function App() {
 
     checkReminders();
     const interval = setInterval(checkReminders, 45000);
-    const toastExpiryInterval = setInterval(() => {
-      setReminderToasts((previous) => previous.filter((reminder) => reminder.expiresAt > Date.now()));
-    }, 1000);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') checkReminders();
+    };
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
     return () => {
       isMounted = false;
       clearInterval(interval);
-      clearInterval(toastExpiryInterval);
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
     };
   }, []);
 
@@ -221,31 +234,11 @@ function App() {
               });
               notification.onclick = () => {
                 window.focus();
-                setMode('caregiver');
-                setActiveTab('today');
-                setCaregiverMedicationHistoryRequest((request) => request + 1);
+                handleRequestCaregiverAccess(() => {
+                  setActiveTab('today');
+                  setCaregiverMedicationHistoryRequest((request) => request + 1);
+                });
               };
-            }
-          }
-          if (minutesUntil > 0 && minutesUntil <= 5 && !sentMedicationNotifications.current.has(notificationKey)) {
-            sentMedicationNotifications.current.add(notificationKey);
-            setReminderToasts((previous) => [
-              ...previous,
-              {
-                id: `medication:${notificationKey}`,
-                title: medication.name,
-                scheduled_time: medication.scheduled_time,
-                description: 'Your medication is due in five minutes.',
-                reminderKind: 'medication',
-                expiresAt: Date.now() + 30_000,
-              },
-            ]);
-            if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-              const notification = new Notification('Medication reminder', {
-                body: `${medication.name} is scheduled for ${medication.scheduled_time}.`,
-                tag: `memento-medication-${notificationKey}`,
-              });
-              notification.onclick = () => window.focus();
             }
           }
         });
@@ -433,8 +426,9 @@ function App() {
             <button
               onClick={() => setIsGroundingOpen(true)}
               className="px-2.5 py-1 rounded-xl bg-white/20 text-xs font-bold hover:bg-white/30 transition"
+              aria-label="Open one-tap help"
             >
-              Calm
+              Help
             </button>
             <button
               onClick={() => {
@@ -579,7 +573,7 @@ function App() {
               }}
               className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold bg-[#37384F] text-white mt-2 flex items-center justify-between"
             >
-              <span>{mode === 'patient' ? 'Caregiver Access' : 'Return to Patient View'}</span>
+              <span>{mode === 'patient' ? 'Caregiver Portal' : 'Switch to Patient View'}</span>
               {mode === 'patient' ? (
                 <Shield className="w-3.5 h-3.5 text-[#89BE88]" />
               ) : (
@@ -667,7 +661,7 @@ function App() {
                   onClick={() => setIsGroundingOpen(true)}
                   className="rounded-xl border border-[#EAEAEC] bg-white p-2 text-[#4A7B49] transition hover:border-[#89BE88] hover:bg-[#89BE88]/10"
                   title="Need reassurance"
-                  aria-label="Open reassurance"
+                  aria-label="Open one-tap help"
                 >
                   <HeartHandshake className="h-4 w-4 text-[#89BE88]" />
                 </button>
@@ -677,16 +671,16 @@ function App() {
               {mode === 'caregiver' ? (
                 <button
                   onClick={handleSwitchToPatientView}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#37384F] hover:bg-[#2A2B3D] text-white text-xs font-bold transition shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#37384F] hover:bg-[#2A2B3D] text-white text-xs font-bold transition shadow-xs"
                   title="Return to patient view"
                 >
                   <UserCheck className="w-3.5 h-3.5 text-emerald-300" />
-                  <span>Return to Patient View</span>
+                  <span>Switch to Patient View</span>
                 </button>
               ) : (
                 <button
                   onClick={() => handleRequestCaregiverAccess()}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#EAEAEC] hover:border-[#89BE88] text-xs font-bold text-[#37384F] hover:text-[#4A7B49] transition shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#EAEAEC] hover:border-[#89BE88] text-xs font-bold text-[#37384F] hover:text-[#4A7B49] transition shadow-xs"
                   title="Caregiver Access (PIN required)"
                 >
                   <Shield className="w-3.5 h-3.5 text-[#89BE88]" />
@@ -889,7 +883,7 @@ function App() {
         )}
 
       {/* Add Memory Modal */}
-      <div className="fixed bottom-5 right-5 z-[100] w-[min(24rem,calc(100vw-2.5rem))] space-y-3" aria-live="polite" aria-atomic="false">
+      <div className="fixed bottom-5 right-5 z-[100] w-[min(24rem,calc(100vw-2.5rem))] max-h-[70vh] overflow-y-auto space-y-3" aria-live="polite" aria-atomic="false">
         {mode === 'caregiver' && unconfirmedMedicationAlerts.length > 0 && (
           <section role="alert" className="rounded-2xl border-2 border-rose-300 bg-white p-4 shadow-[0_8px_30px_rgba(55,56,79,0.2)] animate-fade-in">
             <div className="flex items-start gap-3">
@@ -939,12 +933,12 @@ function App() {
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-bold uppercase tracking-wide text-[#4A7B49]">{reminder.reminderKind === 'medication' ? 'Medication reminder' : 'Schedule reminder'}</p>
                 <p className="mt-1 text-sm font-bold text-[#37384F]">{reminder.title}</p>
-                {reminder.scheduled_time && <p className="mt-0.5 text-xs font-semibold text-[#6AA869]">{reminder.scheduled_time}</p>}
-                {reminder.description && <p className="mt-1 text-xs text-[#7B8292]">{reminder.description}</p>}
+                {(reminder.reminder_time || reminder.scheduled_time) && <p className="mt-0.5 text-xs font-semibold text-[#6AA869]">{reminder.reminder_time || reminder.scheduled_time}</p>}
+                {(reminder.message || reminder.description) && <p className="mt-1 text-xs text-[#7B8292]">{reminder.message || reminder.description}</p>}
               </div>
               <button
                 type="button"
-                onClick={() => setReminderToasts((previous) => previous.filter((item) => item.id !== reminder.id))}
+                onClick={() => handleDismissReminder(reminder.id)}
                 className="rounded-full p-1 text-[#9AA5B5] hover:bg-[#F7F7F5] hover:text-[#37384F]"
                 aria-label="Close reminder"
               >

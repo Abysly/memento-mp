@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.models.orientation import DailyRoutine, PatientProfile
 from app.models.calendar import CalendarEvent, RoutineException, ScheduleReminder
 from app.models.person import Person
+from app.models.medication import Medication, MedicationLog
 from app.schemas.calendar import (
     ScheduleItemResponse,
     MergedScheduleResponse,
@@ -320,10 +321,181 @@ def sync_event_reminders(db: Session, event: CalendarEvent) -> None:
         db.rollback()
         print(f"Warning: Failed to schedule reminder for event {event.id}: {e}")
 
+def _upsert_daily_reminder(
+    db: Session,
+    *,
+    patient_id: Optional[int],
+    source_type: str,
+    source_id: int,
+    reminder_date: str,
+    reminder_time: Optional[str],
+    remind_at: datetime,
+    title: str,
+    message: Optional[str],
+) -> None:
+    existing = db.query(ScheduleReminder).filter(
+        ScheduleReminder.source_type == source_type,
+        ScheduleReminder.source_id == source_id,
+        ScheduleReminder.reminder_date == reminder_date,
+    ).order_by(ScheduleReminder.id.desc()).first()
+    if existing:
+        if existing.status == "pending":
+            existing.patient_id = patient_id
+            existing.reminder_time = reminder_time
+            existing.remind_at = remind_at
+            existing.title = title
+            existing.message = message
+        return
+
+    db.add(ScheduleReminder(
+        patient_id=patient_id,
+        source_type=source_type,
+        source_id=source_id,
+        reminder_date=reminder_date,
+        reminder_time=reminder_time,
+        remind_at=remind_at,
+        title=title,
+        message=message,
+        status="pending",
+    ))
+
+def _dismiss_pending_daily_reminder(
+    db: Session,
+    source_type: str,
+    source_id: int,
+    reminder_date: str,
+    local_now: datetime,
+) -> None:
+    db.query(ScheduleReminder).filter(
+        ScheduleReminder.source_type == source_type,
+        ScheduleReminder.source_id == source_id,
+        ScheduleReminder.reminder_date == reminder_date,
+        ScheduleReminder.status == "pending",
+    ).update({
+        ScheduleReminder.status: "dismissed",
+        ScheduleReminder.dismissed_at: local_now,
+    })
+
+def ensure_daily_reminders(db: Session, local_now: datetime) -> None:
+    """Materialize today's event, recurring routine, and medication reminders.
+
+    Calendar and medication times are entered as local wall-clock times, so the
+    caller supplies its local timestamp rather than relying on the API host's timezone.
+    """
+    date_str = local_now.strftime("%Y-%m-%d")
+    db.query(ScheduleReminder).filter(
+        ScheduleReminder.status == "pending",
+        ScheduleReminder.reminder_date < date_str,
+    ).update({
+        ScheduleReminder.status: "dismissed",
+        ScheduleReminder.dismissed_at: local_now,
+    })
+    patient = db.query(PatientProfile).filter(PatientProfile.is_active == True).first()
+    patient_id = patient.id if patient else None
+
+    event_query = db.query(CalendarEvent).filter(
+        CalendarEvent.reminder_enabled == True,
+        CalendarEvent.is_note == False,
+    )
+    if patient_id:
+        event_query = event_query.filter(
+            (CalendarEvent.patient_id == patient_id) | (CalendarEvent.patient_id == None)
+        )
+    events = event_query.all()
+    for event in events:
+        if event.event_date != date_str and not (
+            event.is_annual and event.event_date and event.event_date[5:10] == date_str[5:10]
+        ):
+            continue
+        minutes = parse_time_to_minutes(event.start_time)
+        if minutes is None:
+            continue
+        scheduled = datetime.combine(local_now.date(), datetime.min.time()) + timedelta(minutes=minutes)
+        offset = event.reminder_minutes_before if event.reminder_minutes_before is not None else 15
+        _upsert_daily_reminder(
+            db,
+            patient_id=event.patient_id or patient_id,
+            source_type="event",
+            source_id=event.id,
+            reminder_date=date_str,
+            reminder_time=event.start_time,
+            remind_at=scheduled - timedelta(minutes=max(0, offset)),
+            title=f"Reminder: {event.title}",
+            message=f"Upcoming at {event.start_time}" + (f" ({event.location})" if event.location else ""),
+        )
+
+    routines = db.query(DailyRoutine).all()
+    exceptions = db.query(RoutineException).filter(RoutineException.exception_date == date_str).all()
+    exception_map = {exception.routine_id: exception for exception in exceptions}
+    for routine in routines:
+        if not routine.is_enabled or not routine.reminder_enabled:
+            _dismiss_pending_daily_reminder(db, "routine", routine.id, date_str, local_now)
+            continue
+        exception = exception_map.get(routine.id)
+        if exception and exception.action == "skip":
+            _dismiss_pending_daily_reminder(db, "routine", routine.id, date_str, local_now)
+            continue
+        time_str = exception.override_time_str if exception and exception.override_time_str else routine.time_str
+        title = exception.override_title if exception and exception.override_title else routine.title
+        minutes = parse_time_to_minutes(time_str)
+        if minutes is None:
+            _dismiss_pending_daily_reminder(db, "routine", routine.id, date_str, local_now)
+            continue
+        scheduled = datetime.combine(local_now.date(), datetime.min.time()) + timedelta(minutes=minutes)
+        offset = routine.reminder_minutes_before if routine.reminder_minutes_before is not None else 15
+        _upsert_daily_reminder(
+            db,
+            patient_id=patient_id,
+            source_type="routine",
+            source_id=routine.id,
+            reminder_date=date_str,
+            reminder_time=time_str,
+            remind_at=scheduled - timedelta(minutes=max(0, offset)),
+            title=f"Time for {title}",
+            message=(exception.override_description if exception and exception.override_description else routine.description),
+        )
+
+    medications = db.query(Medication).all()
+    logs = db.query(MedicationLog).filter(MedicationLog.date_str == date_str).all()
+    log_map = {log.medication_id: log for log in logs}
+    for medication in medications:
+        if not medication.is_active:
+            _dismiss_pending_daily_reminder(db, "medication", medication.id, date_str, local_now)
+            continue
+        minutes = parse_time_to_minutes(medication.scheduled_time)
+        if minutes is None:
+            _dismiss_pending_daily_reminder(db, "medication", medication.id, date_str, local_now)
+            continue
+        scheduled = datetime.combine(local_now.date(), datetime.min.time()) + timedelta(minutes=minutes)
+        log = log_map.get(medication.id)
+        existing = db.query(ScheduleReminder).filter(
+            ScheduleReminder.source_type == "medication",
+            ScheduleReminder.source_id == medication.id,
+            ScheduleReminder.reminder_date == date_str,
+        ).first()
+        if log and log.status in ("taken", "skipped"):
+            if existing and existing.status == "pending":
+                existing.status = "dismissed"
+                existing.dismissed_at = local_now
+            continue
+        dosage = f" ({medication.dosage})" if medication.dosage else ""
+        _upsert_daily_reminder(
+            db,
+            patient_id=medication.patient_id or patient_id,
+            source_type="medication",
+            source_id=medication.id,
+            reminder_date=date_str,
+            reminder_time=medication.scheduled_time,
+            remind_at=scheduled - timedelta(minutes=5),
+            title=f"Medication reminder: {medication.name}",
+            message=f"Due at {medication.scheduled_time}{dosage}. Check the medication list before taking it.",
+        )
+    db.commit()
+
 def get_due_reminders(db: Session, as_of: Optional[datetime] = None) -> List[ScheduleReminder]:
     """Retrieves all pending reminders whose scheduled trigger time is due."""
     if as_of is None:
-        as_of = datetime.utcnow()
+        as_of = datetime.now()
     return db.query(ScheduleReminder).filter(
         ScheduleReminder.status == "pending",
         ScheduleReminder.remind_at <= as_of

@@ -67,7 +67,9 @@ def list_photos(db: Session = Depends(get_db)):
             add(_photo(f"memory-{memory.id}", memory.image_url, "memory", memory.title, memory.date_occurred, memory.created_at, album=memory.category or "Memories"))
 
     for upload in db.query(PhotoUpload).all():
-        add(_photo(f"upload-{upload.id}", f"/static/uploads/{upload.filename}", "upload", upload.filename, upload.captured_at, upload.created_at, upload.album))
+        photo = _photo(f"upload-{upload.id}", f"/static/uploads/{upload.filename}", "upload", upload.filename, upload.captured_at, upload.created_at, upload.album)
+        photo["upload_id"] = upload.id
+        add(photo)
 
     store = load_store()
     identities = {entry.get("id"): entry for entry in store.get("people", [])}
@@ -177,3 +179,25 @@ async def upload_photos(
     for record in created:
         db.refresh(record)
     return {"uploaded": len(created), "album": clean_album}
+
+
+@router.delete("/{photo_id}")
+def delete_uploaded_photo(photo_id: int, db: Session = Depends(get_db)):
+    """Delete only a photo uploaded directly into the Photo Library."""
+    record = db.query(PhotoUpload).filter(PhotoUpload.id == photo_id).first()
+    if not record:
+        raise HTTPException(status_code=404, detail="Uploaded photo not found.")
+
+    filename = Path(record.filename).name
+    photo_path = (PHOTO_UPLOADS_DIR / filename).resolve()
+    if filename != record.filename or photo_path.parent != PHOTO_UPLOADS_DIR.resolve():
+        raise HTTPException(status_code=400, detail="Invalid uploaded photo path.")
+    try:
+        if photo_path.exists():
+            photo_path.unlink()
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail="Could not delete the uploaded photo file.") from exc
+
+    db.delete(record)
+    db.commit()
+    return {"status": "deleted", "id": photo_id}

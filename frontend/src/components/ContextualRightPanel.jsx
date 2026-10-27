@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bell,
   ArrowRight,
@@ -24,6 +24,7 @@ export default function ContextualRightPanel({
   const [inputText, setInputText] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [showRemindersDropdown, setShowRemindersDropdown] = useState(false);
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
   const [chatMessages, setChatMessages] = useState([
     {
       id: 1,
@@ -36,7 +37,11 @@ export default function ContextualRightPanel({
   ]);
 
   const patientName = orientation?.preferred_name || 'Patient';
-  const avatarUrl = formatImageUrl(orientation?.avatar_url);
+  const avatarUrl = orientation?.avatar_url ? formatImageUrl(orientation.avatar_url) : null;
+
+  useEffect(() => {
+    setAvatarLoadFailed(false);
+  }, [orientation?.avatar_url]);
 
   // Calculate routine completion percentage from real data
   const routines = orientation?.routines || [];
@@ -131,14 +136,14 @@ export default function ContextualRightPanel({
                     >
                       <div>
                         <span className="font-bold text-[#37384F] block">{rem.title}</span>
-                        {rem.scheduled_time && (
+                        {(rem.reminder_time || rem.scheduled_time) && (
                           <span className="text-[11px] text-[#89BE88] font-semibold block">
-                            {rem.scheduled_time}
+                            {rem.reminder_time || rem.scheduled_time}
                           </span>
                         )}
-                        {rem.description && (
+                        {(rem.message || rem.description) && (
                           <p className="text-[11px] text-[#9AA5B5] line-clamp-2 mt-0.5">
-                            {rem.description}
+                            {rem.message || rem.description}
                           </p>
                         )}
                       </div>
@@ -190,11 +195,18 @@ export default function ContextualRightPanel({
 
             {/* Profile Avatar inside ring */}
             <div className="absolute w-[68px] h-[68px] rounded-full overflow-hidden border-2 border-white shadow-sm">
-              <img
-                src={avatarUrl}
-                alt={patientName}
-                className="w-full h-full object-cover"
-              />
+              {avatarUrl && !avatarLoadFailed ? (
+                <img
+                  src={avatarUrl}
+                  alt={patientName}
+                  className="w-full h-full object-cover"
+                  onError={() => setAvatarLoadFailed(true)}
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center bg-[#89BE88]/15 text-[#4A7B49] text-2xl font-extrabold uppercase">
+                  {patientName.slice(0, 1)}
+                </div>
+              )}
             </div>
           </div>
 

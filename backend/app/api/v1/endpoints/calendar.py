@@ -24,6 +24,7 @@ from app.services.calendar_service import (
     get_merged_schedule,
     sync_event_reminders,
     get_due_reminders,
+    ensure_daily_reminders,
     mark_reminder_delivered,
     mark_reminder_dismissed,
 )
@@ -355,9 +356,19 @@ def get_schedule_for_date(
 # ==========================================
 
 @router.get("/reminders/due", response_model=List[ScheduleReminderResponse])
-def get_pending_due_reminders(db: Session = Depends(get_db)):
-    """Returns any pending reminders that are due as of the current time."""
-    return get_due_reminders(db)
+def get_pending_due_reminders(local_now: Optional[str] = Query(None), db: Session = Depends(get_db)):
+    """Materialize and return due reminders using the browser's local wall-clock time."""
+    if local_now:
+        try:
+            as_of = datetime.fromisoformat(local_now)
+            if as_of.tzinfo is not None:
+                as_of = as_of.replace(tzinfo=None)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="local_now must be an ISO local datetime")
+    else:
+        as_of = datetime.now()
+    ensure_daily_reminders(db, as_of)
+    return get_due_reminders(db, as_of)
 
 @router.get("/reminders", response_model=List[ScheduleReminderResponse])
 def get_all_reminders(

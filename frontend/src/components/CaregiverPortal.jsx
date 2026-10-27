@@ -374,7 +374,7 @@ export default function CaregiverPortal({
             onClick={onSwitchToPatientView}
             className="px-4 py-2 rounded-xl bg-[#89BE88] hover:bg-[#7FAF7E] text-white font-bold text-xs shadow-xs transition"
           >
-            View {patientName}'s Screen &rarr;
+            Switch to Patient View
           </button>
         </div>
       </div>

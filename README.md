@@ -295,7 +295,7 @@ cd Memento
    ```
 4. Start the FastAPI backend server:
    ```bash
-   uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+   uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
    ```
    * The API documentation will be accessible at: `http://127.0.0.1:8000/docs`
    * Health check endpoint: `http://127.0.0.1:8000/health`
@@ -313,7 +313,7 @@ cd Memento
    ```
 3. Start the Vite development server:
    ```bash
-   npm run dev -- --host 127.0.0.1 --port 5173
+   npm run dev -- --port 5173
    ```
 4. Open your browser and navigate to:
    ```

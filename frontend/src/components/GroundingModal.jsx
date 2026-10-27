@@ -1,6 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { Heart, Phone, Volume2, X, Home, ShieldCheck } from 'lucide-react';
+import { Heart, Phone, PhoneCall, Volume2, X, Home, ShieldCheck } from 'lucide-react';
 import { speakText, stopSpeech } from '../utils/speech';
+
+function buildHelpMessage(orientation) {
+  let message = 'Take a gentle breath. You are not alone.';
+  const name = orientation?.preferred_name || orientation?.patient_name;
+  if (name) message += ` Your name is ${name}.`;
+  if (orientation?.home_address) message += ` Your home address is ${orientation.home_address}.`;
+  if (orientation?.emergency_contact_name) {
+    message += ` You can contact ${orientation.emergency_contact_name} for help.`;
+  } else {
+    message += ' Please ask someone you trust nearby to help you.';
+  }
+  return message;
+}
 
 export default function GroundingModal({ isOpen, onClose, orientation }) {
   const [breathingPhase, setBreathingPhase] = useState('Breathe in gently...');
@@ -12,20 +25,8 @@ export default function GroundingModal({ isOpen, onClose, orientation }) {
       return;
     }
 
-    let reassuranceMessage = 'Take a gentle, deep breath. You are completely safe and cared for.';
-    if (orientation?.patient_name) {
-      reassuranceMessage += ` Your name is ${orientation.patient_name}.`;
-    }
-    if (orientation?.home_address) {
-      reassuranceMessage += ` You are safe at home in ${orientation.home_address}.`;
-    }
-    if (orientation?.emergency_contact_name) {
-      reassuranceMessage += ` ${orientation.emergency_contact_name} is close by to help you.`;
-    }
-    reassuranceMessage += ' Everything is okay.';
-
     speakText(
-      reassuranceMessage,
+      buildHelpMessage(orientation),
       () => setIsSpeaking(true),
       () => setIsSpeaking(false)
     );
@@ -47,16 +48,8 @@ export default function GroundingModal({ isOpen, onClose, orientation }) {
   if (!isOpen) return null;
 
   const handleSpeakAgain = () => {
-    let text = 'Take a gentle, deep breath. You are completely safe and cared for.';
-    if (orientation?.patient_name) {
-      text += ` Your name is ${orientation.patient_name}.`;
-    }
-    if (orientation?.home_address) {
-      text += ` You are safe in your home in ${orientation.home_address}.`;
-    }
-    text += ' Everything is okay.';
     speakText(
-      text,
+      buildHelpMessage(orientation),
       () => setIsSpeaking(true),
       () => setIsSpeaking(false)
     );
@@ -84,10 +77,10 @@ export default function GroundingModal({ isOpen, onClose, orientation }) {
             <Heart className="w-7 h-7 fill-[#89BE88] text-[#89BE88]" />
           </div>
           <h2 id="grounding-title" className="text-2xl font-extrabold text-[#37384F] tracking-tight">
-            You Are Completely Safe
+            A Little Help Right Now?
           </h2>
           <p className="text-xs sm:text-sm text-[#9AA5B5]">
-            Take a slow, peaceful breath. There is nothing to worry about.
+            Take a gentle breath. You are not alone.
           </p>
         </div>
 
@@ -112,9 +105,9 @@ export default function GroundingModal({ isOpen, onClose, orientation }) {
                 Who You Are
               </span>
               <p className="font-bold text-[#37384F] text-sm">
-                {orientation?.patient_name ? (
+                {orientation?.preferred_name || orientation?.patient_name ? (
                   <>
-                    Your name is <span className="text-[#89BE88]">{orientation.patient_name}</span>.
+                    Your name is <span className="text-[#89BE88]">{orientation.preferred_name || orientation.patient_name}</span>.
                     {(orientation.gender || orientation.age) && (
                       <span className="block text-xs font-medium text-[#9AA5B5] mt-0.5">
                         {orientation.gender}
@@ -124,7 +117,7 @@ export default function GroundingModal({ isOpen, onClose, orientation }) {
                     )}
                   </>
                 ) : (
-                  <>You are safe, supported, and surrounded by care.</>
+                  <>You are supported. Someone nearby can help you.</>
                 )}
               </p>
             </div>
@@ -134,13 +127,13 @@ export default function GroundingModal({ isOpen, onClose, orientation }) {
             <Home className="w-5 h-5 text-[#89BE88] shrink-0 mt-0.5" />
             <div>
               <span className="text-[10px] font-bold text-[#9AA5B5] uppercase tracking-wider block">
-                Where You Are
+                Home Address
               </span>
               <p className="font-semibold text-[#37384F]">
                 {orientation?.home_address ? (
-                  <>You are safe in your home at <span className="font-bold">{orientation.home_address}</span>.</>
+                  <><span className="font-bold">{orientation.home_address}</span>{orientation.room_details ? ` · ${orientation.room_details}` : ''}</>
                 ) : (
-                  <>You are safe in a calm and monitored setting.</>
+                  <>Your caregiver can help you find where you need to go.</>
                 )}
               </p>
             </div>
@@ -154,7 +147,8 @@ export default function GroundingModal({ isOpen, onClose, orientation }) {
                   Close Loved One
                 </span>
                 <p className="font-semibold text-[#37384F]">
-                  {orientation.emergency_contact_name} ({orientation.emergency_contact_relation || 'Caregiver'}) is close by.
+                  {orientation.emergency_contact_name} ({orientation.emergency_contact_relation || 'Caregiver'}) is someone you can contact.
+                  {orientation.emergency_contact_phone && <span className="block">{orientation.emergency_contact_phone}</span>}
                 </p>
               </div>
             </div>
@@ -165,15 +159,25 @@ export default function GroundingModal({ isOpen, onClose, orientation }) {
         <div className="mt-5 flex flex-col sm:flex-row items-center gap-2.5">
           <button
             onClick={handleSpeakAgain}
-            className="w-full sm:w-1/2 py-2.5 rounded-xl bg-[#F7F7F5] hover:bg-white border border-[#EAEAEC] text-[#37384F] font-bold text-xs flex items-center justify-center gap-1.5 transition"
+            className="w-full sm:flex-1 py-2.5 rounded-xl bg-[#F7F7F5] hover:bg-white border border-[#EAEAEC] text-[#37384F] font-bold text-xs flex items-center justify-center gap-1.5 transition"
           >
             <Volume2 className="w-4 h-4 text-[#89BE88]" />
             <span>{isSpeaking ? 'Speaking...' : 'Listen Again'}</span>
           </button>
 
+          {orientation?.emergency_contact_phone && (
+            <a
+              href={`tel:${orientation.emergency_contact_phone.replace(/[^\d+]/g, '')}`}
+              className="w-full sm:flex-1 py-2.5 rounded-xl bg-white hover:bg-[#F7F7F5] border border-[#89BE88]/50 text-[#4A7B49] font-bold text-xs flex items-center justify-center gap-1.5 transition"
+            >
+              <PhoneCall className="w-4 h-4" />
+              <span>Call {orientation.emergency_contact_name || 'Caregiver'}</span>
+            </a>
+          )}
+
           <button
             onClick={onClose}
-            className="w-full sm:w-1/2 py-2.5 rounded-xl bg-[#89BE88] hover:bg-[#7FAF7E] text-white font-bold text-xs shadow-xs transition"
+            className="w-full sm:flex-1 py-2.5 rounded-xl bg-[#89BE88] hover:bg-[#7FAF7E] text-white font-bold text-xs shadow-xs transition"
           >
             I Feel Calmer Now
           </button>

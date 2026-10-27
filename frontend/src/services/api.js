@@ -1,8 +1,10 @@
 import axios from 'axios';
 
-const BACKEND_URL = 'http://localhost:8000';
+const HOST = window.location.hostname || 'localhost';
+const BACKEND_URL = `http://${HOST}:8000`;
+export const API_BASE_URL = `${BACKEND_URL}/api/v1`;
 const API = axios.create({
-  baseURL: `${BACKEND_URL}/api/v1`,
+  baseURL: API_BASE_URL,
   timeout: 30000,
 });
 
@@ -88,6 +90,11 @@ export const uploadPhotos = async (files, { album = 'Uploads', capturedAt } = {}
   const response = await API.post('/photos/upload', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
+  return response.data;
+};
+
+export const deleteUploadedPhoto = async (photoId) => {
+  const response = await API.delete(`/photos/${photoId}`);
   return response.data;
 };
 
@@ -407,8 +414,10 @@ export const getMergedSchedule = async (dateStr) => {
   return response.data;
 };
 
-export const getDueReminders = async () => {
-  const response = await API.get('/calendar/reminders/due');
+export const getDueReminders = async (localNow) => {
+  const response = await API.get('/calendar/reminders/due', {
+    params: localNow ? { local_now: localNow } : {},
+  });
   return response.data;
 };
 
