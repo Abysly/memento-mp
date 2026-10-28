@@ -6,6 +6,7 @@ backend/*.db
 # Node / React
 frontend/node_modules/
 frontend/dist/
+frontend/certs/
 
 # System / Uploads
 uploads/

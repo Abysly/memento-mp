@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import CoordinatePicker from './CoordinatePicker';
+import { mergeLocationCoordinates } from '../utils/location';
 import {
   Upload,
   Sparkles,
@@ -18,6 +19,11 @@ import {
   X,
   RefreshCw,
   KeyRound,
+  ChevronDown,
+  Search,
+  Check,
+  Image as ImageIcon,
+  Loader2,
 } from 'lucide-react';
 import {
   uploadMemoryPhoto,
@@ -61,6 +67,12 @@ export default function CaregiverPortal({
   const [uploadedUrl, setUploadedUrl] = useState('');
   const [detectedPeople, setDetectedPeople] = useState([]);
   const [taggedPeople, setTaggedPeople] = useState('');
+  const [peopleSearch, setPeopleSearch] = useState('');
+  const [isPeoplePickerOpen, setIsPeoplePickerOpen] = useState(false);
+  const selectedTaggedPeople = (taggedPeople || '').split(',').map((name) => name.trim()).filter(Boolean);
+  const filteredLovedOnes = people.filter((person) =>
+    `${person.name || ''} ${person.relationship || ''}`.toLowerCase().includes(peopleSearch.trim().toLowerCase())
+  );
   const [timeAnchor, setTimeAnchor] = useState('This Week & Recent Days');
   const [dateOccurred, setDateOccurred] = useState('');
   const [location, setLocation] = useState('');
@@ -72,6 +84,9 @@ export default function CaregiverPortal({
   const [isUploading, setIsUploading] = useState(false);
   const [isGeneratingStory, setIsGeneratingStory] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
+  const [saveErrorMsg, setSaveErrorMsg] = useState('');
+  const [isSavingMemory, setIsSavingMemory] = useState(false);
+  const memorySubmitLock = useRef(false);
   const [exifInfo, setExifInfo] = useState(null);
 
   // Form states for new Person
@@ -87,6 +102,9 @@ export default function CaregiverPortal({
   const [personPhotoLoading, setPersonPhotoLoading] = useState(false);
   const [personPhotoError, setPersonPhotoError] = useState('');
   const [personSaveSuccess, setPersonSaveSuccess] = useState('');
+  const [personSaveError, setPersonSaveError] = useState('');
+  const [isSavingPerson, setIsSavingPerson] = useState(false);
+  const personSubmitLock = useRef(false);
 
   const handlePersonPhotoUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -219,10 +237,23 @@ export default function CaregiverPortal({
     }
   };
 
+  const toggleTaggedPerson = (personName) => {
+    const selected = (taggedPeople || '').split(',').map((name) => name.trim()).filter(Boolean);
+    const next = selected.includes(personName)
+      ? selected.filter((name) => name !== personName)
+      : [...selected, personName];
+    setTaggedPeople(next.join(', '));
+  };
+
   const handleSaveMemory = async (e) => {
     e.preventDefault();
+    if (memorySubmitLock.current) return;
     if (!title.trim()) return;
 
+    memorySubmitLock.current = true;
+    setIsSavingMemory(true);
+    setSaveSuccessMsg('');
+    setSaveErrorMsg('');
     try {
       await createMemory({
         title,
@@ -232,9 +263,7 @@ export default function CaregiverPortal({
         era: timeAnchor,
         location,
         category,
-        image_url:
-          uploadedUrl ||
-          'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=800&q=80',
+        image_url: uploadedUrl || null,
         tagged_people: taggedPeople,
         emotions: 'Warm, Loving, Peaceful',
       });
@@ -255,9 +284,13 @@ export default function CaregiverPortal({
       setAnecdote('');
       setAiStory('');
 
-      if (onDataChanged) onDataChanged();
+      if (onDataChanged) await onDataChanged();
     } catch (err) {
       console.error('Error saving memory:', err);
+      setSaveErrorMsg(err?.response?.data?.detail || 'Could not save this memory. Please try again.');
+    } finally {
+      memorySubmitLock.current = false;
+      setIsSavingMemory(false);
     }
   };
 
@@ -270,8 +303,13 @@ export default function CaregiverPortal({
 
   const handleSavePerson = async (e) => {
     e.preventDefault();
+    if (personSubmitLock.current) return;
     if (!newPersonName.trim() || !newPersonRole.trim()) return;
 
+    personSubmitLock.current = true;
+    setIsSavingPerson(true);
+    setPersonSaveSuccess('');
+    setPersonSaveError('');
     try {
       await createPerson({
         name: newPersonName,
@@ -299,9 +337,13 @@ export default function CaregiverPortal({
       setNewPersonPhone('');
       setNewPersonPhoto('');
 
-      if (onDataChanged) onDataChanged();
+      if (onDataChanged) await onDataChanged();
     } catch (err) {
       console.error('Error saving person:', err);
+      setPersonSaveError(err?.response?.data?.detail || 'Could not add this loved one. Please try again.');
+    } finally {
+      personSubmitLock.current = false;
+      setIsSavingPerson(false);
     }
   };
 
@@ -341,7 +383,7 @@ export default function CaregiverPortal({
                 className="px-3.5 py-2 rounded-xl bg-[#F7F7F5] hover:bg-white border border-[#EAEAEC] text-[#37384F] font-bold text-xs shadow-xs transition flex items-center gap-1.5"
               >
                 <Settings className="w-3.5 h-3.5 text-[#89BE88]" />
-                <span>Edit Patient Profile</span>
+                <span>Patient Profile & Permissions</span>
               </button>
             )
           ) : (
@@ -467,6 +509,7 @@ export default function CaregiverPortal({
               <span>{saveSuccessMsg}</span>
             </div>
           )}
+          {saveErrorMsg && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-700">{saveErrorMsg}</p>}
 
           <form onSubmit={handleSaveMemory} className="space-y-6">
             {/* Image Dropzone */}
@@ -475,7 +518,7 @@ export default function CaregiverPortal({
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
                   Photo Upload
                 </label>
-                <div className="relative rounded-2xl border-2 border-dashed border-slate-300 hover:border-rose-400 bg-slate-50/50 aspect-square flex flex-col items-center justify-center p-4 text-center cursor-pointer transition overflow-hidden">
+                <div className="relative rounded-2xl border-2 border-dashed border-slate-300 hover:border-[#89BE88] bg-slate-50/50 aspect-square flex flex-col items-center justify-center p-4 text-center cursor-pointer transition overflow-hidden">
                   {photoPreview ? (
                     <img
                       src={photoPreview}
@@ -558,7 +601,6 @@ export default function CaregiverPortal({
                     required
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    placeholder="e.g. Afternoon Tea in the Tea Gardens"
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm"
                   />
                 </div>
@@ -574,9 +616,9 @@ export default function CaregiverPortal({
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm bg-white font-medium"
                     >
                       <option value="This Week & Recent Days">🌸 This Week & Recent Days</option>
-                      <option value="Last Summer & Recent Trips (2025–2026)">☀️ Last Summer & Recent Trips</option>
-                      <option value="When The Kids Were Growing Up (Family Years)">🏡 Family Years (1980s–1990s)</option>
-                      <option value="From Your College & Youth Days (1970s)">🎓 From Your College & Youth Days</option>
+                      <option value="Recent Years & Trips">☀️ Recent Years & Trips</option>
+                      <option value="Family Years">🏡 Family Years</option>
+                      <option value="Youth & Early Life">🎓 Youth & Early Life</option>
                     </select>
                   </div>
 
@@ -588,10 +630,8 @@ export default function CaregiverPortal({
                       type="text"
                       value={dateOccurred}
                       onChange={(e) => setDateOccurred(e.target.value)}
-                      placeholder="e.g. August 2026 or Summer 1994"
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm"
                     />
-                    <CoordinatePicker latitude={latitude} longitude={longitude} onChange={(lat, lng) => { setLatitude(lat); setLongitude(lng); }} />
                   </div>
                 </div>
 
@@ -604,22 +644,89 @@ export default function CaregiverPortal({
                       type="text"
                       value={location}
                       onChange={(e) => setLocation(e.target.value)}
-                      placeholder="e.g. Munnar, Kerala or Maplewood Garden"
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm"
                     />
+                    <CoordinatePicker latitude={latitude} longitude={longitude} onChange={(lat, lng) => {
+                      const nextLocation = mergeLocationCoordinates(location, latitude, longitude, lat, lng);
+                      setLatitude(lat);
+                      setLongitude(lng);
+                      setLocation(nextLocation);
+                    }} />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
                       Tagged People
                     </label>
-                    <input
-                      type="text"
-                      value={taggedPeople}
-                      onChange={(e) => setTaggedPeople(e.target.value)}
-                      placeholder="e.g. Hari (Your Nephew), Abhijith (Your Grandson)"
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm"
-                    />
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setIsPeoplePickerOpen((open) => !open)}
+                        aria-expanded={isPeoplePickerOpen}
+                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-left text-sm text-slate-700 hover:border-[#89BE88] focus:outline-none focus:ring-2 focus:ring-[#89BE88]"
+                      >
+                        <span className="truncate">
+                          {selectedTaggedPeople.length === 0
+                            ? 'No one selected'
+                            : selectedTaggedPeople.length === 1
+                              ? selectedTaggedPeople[0]
+                              : `${selectedTaggedPeople.length} loved ones selected`}
+                        </span>
+                        <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${isPeoplePickerOpen ? 'rotate-180' : ''}`} />
+                      </button>
+
+                      {isPeoplePickerOpen && (
+                        <div className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+                          <div className="relative border-b border-slate-100 p-2">
+                            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                            <input
+                              type="search"
+                              value={peopleSearch}
+                              onChange={(event) => setPeopleSearch(event.target.value)}
+                              aria-label="Search loved ones"
+                              placeholder="Search loved ones..."
+                              className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-[#89BE88] focus:ring-2 focus:ring-[#89BE88]/30"
+                            />
+                          </div>
+                          <div className="max-h-52 overflow-y-auto p-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTaggedPeople('');
+                                setIsPeoplePickerOpen(false);
+                                setPeopleSearch('');
+                              }}
+                              className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition hover:bg-[#89BE88]/10 ${selectedTaggedPeople.length === 0 ? 'font-semibold text-[#4A7B49]' : 'text-slate-700'}`}
+                            >
+                              <span>No one</span>
+                              {selectedTaggedPeople.length === 0 && <Check className="h-4 w-4" />}
+                            </button>
+                            {filteredLovedOnes.map((person) => {
+                              const isSelected = selectedTaggedPeople.includes(person.name);
+                              return (
+                                <button
+                                  key={person.id ?? person.name}
+                                  type="button"
+                                  onClick={() => toggleTaggedPerson(person.name)}
+                                  className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-[#89BE88]/10 ${isSelected ? 'font-semibold text-[#4A7B49]' : 'text-slate-700'}`}
+                                >
+                                  <span className="min-w-0 truncate">
+                                    {person.name}
+                                    {person.relationship ? <span className="ml-1 text-xs text-slate-400">· {person.relationship}</span> : null}
+                                  </span>
+                                  {isSelected && <Check className="h-4 w-4 shrink-0" />}
+                                </button>
+                              );
+                            })}
+                            {filteredLovedOnes.length === 0 && (
+                              <p className="px-3 py-4 text-center text-xs text-slate-500">
+                                {people.length ? 'No loved ones match that search.' : 'No loved ones have been added yet.'}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -631,7 +738,6 @@ export default function CaregiverPortal({
                     type="text"
                     value={anecdote}
                     onChange={(e) => setAnecdote(e.target.value)}
-                    placeholder="e.g. We had warm cardamom tea and laughed as the mountain clouds lifted."
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm"
                   />
                 </div>
@@ -646,7 +752,7 @@ export default function CaregiverPortal({
                       type="button"
                       onClick={handleAutoGenerateStory}
                       disabled={isGeneratingStory}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 text-white text-xs font-bold hover:shadow-xs transition"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#89BE88] to-[#5F965E] text-white text-xs font-bold hover:shadow-xs transition"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>{isGeneratingStory ? 'Crafting Story...' : 'Generate AI Story'}</span>
@@ -667,10 +773,11 @@ export default function CaregiverPortal({
             <div className="pt-4 border-t border-slate-100 flex justify-end">
               <button
                 type="submit"
-                className="px-6 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-md transition flex items-center gap-2"
+                disabled={isSavingMemory}
+                className="px-6 py-3 rounded-2xl bg-[#89BE88] hover:bg-[#7FAF7E] disabled:cursor-not-allowed disabled:opacity-60 text-white font-bold text-sm shadow-md transition flex items-center gap-2"
               >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Publish to {patientName}'s Vault</span>
+                {isSavingMemory ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                <span>{isSavingMemory ? 'Saving memory…' : `Publish to ${patientName}'s Vault`}</span>
               </button>
             </div>
           </form>
@@ -693,11 +800,17 @@ export default function CaregiverPortal({
                 <div key={mem.id} className="py-4 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="w-14 h-14 rounded-xl overflow-hidden bg-slate-100 shrink-0">
-                      <img
-                        src={formatImageUrl(mem.image_url)}
-                        alt={mem.title}
-                        className="w-full h-full object-cover"
-                      />
+                      {mem.image_url ? (
+                        <img
+                          src={formatImageUrl(mem.image_url)}
+                          alt={mem.title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full items-center justify-center text-slate-400">
+                          <ImageIcon className="h-5 w-5" aria-hidden="true" />
+                        </div>
+                      )}
                     </div>
                     <div>
                       <h4 className="font-bold text-slate-900 text-base">{mem.title}</h4>
@@ -737,6 +850,7 @@ export default function CaregiverPortal({
               <span>{personSaveSuccess}</span>
             </div>
           )}
+          {personSaveError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-700">{personSaveError}</p>}
 
           <form onSubmit={handleSavePerson} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -748,8 +862,7 @@ export default function CaregiverPortal({
                 required
                 value={newPersonName}
                 onChange={(e) => setNewPersonName(e.target.value)}
-                placeholder="e.g. David Vance"
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 text-sm"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] text-sm"
               />
             </div>
 
@@ -762,8 +875,7 @@ export default function CaregiverPortal({
                 required
                 value={newPersonRole}
                 onChange={(e) => setNewPersonRole(e.target.value)}
-                placeholder="e.g. Your Son, Your Physical Therapist"
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 text-sm"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] text-sm"
               />
             </div>
 
@@ -775,7 +887,7 @@ export default function CaregiverPortal({
               <select
                 value={newPersonGender}
                 onChange={(e) => setNewPersonGender(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-rose-400 text-sm"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-[#89BE88] text-sm"
               >
                 <option value="">Select Gender...</option>
                 <option value="Male">Male</option>
@@ -785,7 +897,7 @@ export default function CaregiverPortal({
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
                   Date of Birth
@@ -801,13 +913,13 @@ export default function CaregiverPortal({
                       setNewPersonAge(calculated !== '' ? String(calculated) : '');
                     }
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 text-sm"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] text-sm"
                 />
               </div>
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1 flex items-center justify-between">
                   <span>Age</span>
-                  {newPersonAge && <span className="text-[10px] text-rose-600 font-semibold lowercase">calc</span>}
+                  {newPersonAge && <span className="text-[10px] text-[#4A7B49] font-semibold lowercase">calc</span>}
                 </label>
                 <input
                   type="number"
@@ -816,7 +928,7 @@ export default function CaregiverPortal({
                   value={newPersonAge}
                   onChange={(e) => setNewPersonAge(e.target.value)}
                   placeholder="Age"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 text-sm"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] text-sm"
                 />
               </div>
             </div>
@@ -829,8 +941,7 @@ export default function CaregiverPortal({
                 type="text"
                 value={newPersonBio}
                 onChange={(e) => setNewPersonBio(e.target.value)}
-                placeholder="e.g. Lives in Portland, calls you every Sunday, loves old jazz music."
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 text-sm"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] text-sm"
               />
             </div>
 
@@ -842,8 +953,7 @@ export default function CaregiverPortal({
                 type="text"
                 value={newPersonPhone}
                 onChange={(e) => setNewPersonPhone(e.target.value)}
-                placeholder="e.g. (555) 678-1234"
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 text-sm"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] text-sm"
               />
             </div>
 
@@ -890,7 +1000,7 @@ export default function CaregiverPortal({
                       setPersonPhotoError('');
                     }}
                     placeholder="or paste image URL"
-                    className="flex-1 px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 text-xs"
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] text-xs"
                   />
                 </div>
 
@@ -906,12 +1016,55 @@ export default function CaregiverPortal({
             <div className="sm:col-span-2 flex justify-end pt-2">
               <button
                 type="submit"
-                className="px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-md transition"
+                disabled={isSavingPerson}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#89BE88] hover:bg-[#7FAF7E] disabled:cursor-not-allowed disabled:opacity-60 text-white font-bold text-sm shadow-md transition"
               >
-                Add Person to Family Circle
+                {isSavingPerson && <Loader2 className="h-4 w-4 animate-spin" />}
+                {isSavingPerson ? 'Saving loved one…' : 'Add Person to Family Circle'}
               </button>
             </div>
           </form>
+
+          <section className="border-t border-slate-200 pt-6">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Loved Ones</h3>
+                <p className="text-xs text-slate-500">People already saved in {patientName}'s directory.</p>
+              </div>
+              <span className="rounded-full bg-[#89BE88]/15 px-3 py-1 text-xs font-bold text-[#4A7B49]">
+                {people.length}
+              </span>
+            </div>
+
+            {people.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
+                No loved ones have been added yet.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {people.map((person) => (
+                  <article key={person.id ?? person.name} className="flex min-w-0 items-start gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+                    <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#89BE88]/10">
+                      <div className="absolute inset-0 flex items-center justify-center text-[#4A7B49]"><Users className="h-5 w-5" /></div>
+                      {person.photo_url && (
+                        <img
+                          src={formatImageUrl(person.photo_url)}
+                          alt={person.name}
+                          className="relative h-full w-full object-cover"
+                          onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                        />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="truncate text-sm font-bold text-[#37384F]">{person.name}</h4>
+                      <p className="truncate text-xs font-medium text-[#4A7B49]">{person.relationship}</p>
+                      {person.bio && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">{person.bio}</p>}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       )}
 

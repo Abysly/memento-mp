@@ -183,7 +183,7 @@ export default function AskMemento({ patientName = null, onNavigateTab }) {
       </div>
 
       {/* Main Chat Container */}
-      <div className="bg-white rounded-2xl border border-[#EAEAEC] shadow-[0_2px_12px_rgba(55,56,79,0.02)] flex flex-col h-[560px] overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#EAEAEC] shadow-[0_2px_12px_rgba(55,56,79,0.02)] flex flex-col h-[min(560px,calc(100dvh-12rem))] min-h-[320px] overflow-hidden">
         {/* Messages Stream */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 bg-[#F7F7F5] custom-scrollbar">
           {messages.map((msg) => {
@@ -329,7 +329,7 @@ export default function AskMemento({ patientName = null, onNavigateTab }) {
               type="text"
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
-              placeholder="Ask anything (e.g. 'Where am I right now?', 'What are my medicines?')..."
+              placeholder="Ask Memento a question..."
               className="flex-1 px-4 py-2.5 bg-[#F7F7F5] border border-[#EAEAEC] rounded-xl text-xs sm:text-sm text-[#37384F] placeholder-[#9AA5B5] focus:outline-none focus:ring-1 focus:ring-[#89BE88] focus:bg-white"
             />
             <button

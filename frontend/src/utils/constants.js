@@ -10,6 +10,8 @@ export const DEFAULT_FEATURES = {
   games: true,
   addMemory: true,
   addLovedOnes: true,
+  deleteMemories: false,
+  deleteLovedOnes: false,
   voice: true,
   reassurance: true,
 };

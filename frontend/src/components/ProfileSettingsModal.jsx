@@ -24,6 +24,7 @@ import {
   Phone,
   MapPin,
   Users,
+  Trash2,
 } from 'lucide-react';
 import {
   getProfiles,
@@ -103,6 +104,20 @@ const FEATURE_DEFINITIONS = [
     description: 'Allow the patient to add loved ones and edit their Who’s Who profiles.',
     icon: Users,
     color: 'text-blue-600 bg-blue-50 border-blue-200',
+  },
+  {
+    id: 'deleteMemories',
+    title: 'Patient can delete memories',
+    description: 'Allow the patient to permanently remove memories from the Memory Vault.',
+    icon: Trash2,
+    color: 'text-rose-600 bg-rose-50 border-rose-200',
+  },
+  {
+    id: 'deleteLovedOnes',
+    title: 'Patient can delete loved ones',
+    description: 'Allow the patient to permanently remove loved-one profiles from Who’s Who.',
+    icon: Trash2,
+    color: 'text-rose-600 bg-rose-50 border-rose-200',
   },
   {
     id: 'voice',
@@ -321,7 +336,6 @@ function ProfilePhotoPicker({ value, onChange, label = 'Patient Avatar Photo' })
                 type="url"
                 value={linkInput}
                 onChange={handleLinkChange}
-                placeholder="https://example.com/patient-photo.jpg"
                 className="w-full pl-8 pr-4 py-2 rounded-xl border border-[#EAEAEC] bg-white text-xs outline-none focus:border-[#89BE88]"
               />
             </div>
@@ -343,6 +357,7 @@ export default function ProfileSettingsModal({
   const [profileId, setProfileId] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const saveLock = useRef(false);
   const [statusMsg, setStatusMsg] = useState({ type: '', text: '' });
 
   // Single Patient Identity Fields
@@ -430,6 +445,8 @@ export default function ProfileSettingsModal({
 
   const handleSaveProfile = async (e) => {
     e?.preventDefault();
+    if (saveLock.current) return;
+    saveLock.current = true;
     setIsSaving(true);
     setStatusMsg({ type: '', text: '' });
 
@@ -464,6 +481,7 @@ export default function ProfileSettingsModal({
       const detail = err?.response?.data?.detail || err?.message || 'Failed to update profile.';
       setStatusMsg({ type: 'error', text: detail });
     } finally {
+      saveLock.current = false;
       setIsSaving(false);
     }
   };
@@ -476,6 +494,8 @@ export default function ProfileSettingsModal({
   };
 
   const handleSaveFeatures = async () => {
+    if (saveLock.current) return;
+    saveLock.current = true;
     setIsSaving(true);
     setStatusMsg({ type: '', text: '' });
 
@@ -485,7 +505,7 @@ export default function ProfileSettingsModal({
       };
 
       const updated = await updateProfile(profileId, payload);
-      setStatusMsg({ type: 'success', text: 'Feature visibility preferences saved!' });
+      setStatusMsg({ type: 'success', text: 'Patient access settings saved!' });
 
       if (onUpdateFeatures) {
         onUpdateFeatures(features);
@@ -497,6 +517,7 @@ export default function ProfileSettingsModal({
       console.error('Failed to save features:', err);
       setStatusMsg({ type: 'error', text: 'Could not save features.' });
     } finally {
+      saveLock.current = false;
       setIsSaving(false);
     }
   };
@@ -565,7 +586,7 @@ export default function ProfileSettingsModal({
             }`}
           >
             <Sliders className="w-4 h-4 text-[#89BE88]" />
-            <span>Feature Toggles & Compass</span>
+            <span>Features & Patient Permissions</span>
           </button>
         </div>
 
@@ -615,7 +636,6 @@ export default function ProfileSettingsModal({
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Eleanor Vance"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAEC] bg-white text-xs sm:text-sm text-[#37384F] focus:outline-none focus:border-[#89BE88]"
                   />
                 </div>
@@ -629,7 +649,6 @@ export default function ProfileSettingsModal({
                     required
                     value={preferredName}
                     onChange={(e) => setPreferredName(e.target.value)}
-                    placeholder="e.g. Eleanor (used in friendly voice readouts)"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAEC] bg-white text-xs sm:text-sm text-[#37384F] focus:outline-none focus:border-[#89BE88]"
                   />
                 </div>
@@ -706,7 +725,6 @@ export default function ProfileSettingsModal({
                     type="text"
                     value={homeAddress}
                     onChange={(e) => setHomeAddress(e.target.value)}
-                    placeholder="e.g. Rosewood Cottage, Seattle, WA"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAEC] bg-white text-xs sm:text-sm text-[#37384F] focus:outline-none focus:border-[#89BE88]"
                   />
                 </div>
@@ -719,7 +737,6 @@ export default function ProfileSettingsModal({
                     type="text"
                     value={roomDetails}
                     onChange={(e) => setRoomDetails(e.target.value)}
-                    placeholder="e.g. Room 14B, overlooking the garden"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAEC] bg-white text-xs sm:text-sm text-[#37384F] focus:outline-none focus:border-[#89BE88]"
                   />
                 </div>
@@ -740,7 +757,6 @@ export default function ProfileSettingsModal({
                       type="text"
                       value={contactName}
                       onChange={(e) => setContactName(e.target.value)}
-                      placeholder="e.g. Sarah Vance"
                       className="w-full px-3 py-2 rounded-xl border border-[#EAEAEC] bg-white text-xs text-[#37384F] focus:outline-none focus:border-[#89BE88]"
                     />
                   </div>
@@ -752,7 +768,6 @@ export default function ProfileSettingsModal({
                       type="text"
                       value={contactPhone}
                       onChange={(e) => setContactPhone(e.target.value)}
-                      placeholder="e.g. (555) 234-5678"
                       className="w-full px-3 py-2 rounded-xl border border-[#EAEAEC] bg-white text-xs text-[#37384F] focus:outline-none focus:border-[#89BE88]"
                     />
                   </div>
@@ -764,7 +779,6 @@ export default function ProfileSettingsModal({
                       type="text"
                       value={contactRelation}
                       onChange={(e) => setContactRelation(e.target.value)}
-                      placeholder="e.g. Daughter / Spouse"
                       className="w-full px-3 py-2 rounded-xl border border-[#EAEAEC] bg-white text-xs text-[#37384F] focus:outline-none focus:border-[#89BE88]"
                     />
                   </div>
@@ -780,7 +794,6 @@ export default function ProfileSettingsModal({
                   rows={2}
                   value={caregiverNote}
                   onChange={(e) => setCaregiverNote(e.target.value)}
-                  placeholder="e.g. You are safe, loved, and at home with family."
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAEC] bg-white text-xs sm:text-sm text-[#37384F] focus:outline-none focus:border-[#89BE88]"
                 />
                 <span className="text-[10px] text-[#9AA5B5]">
@@ -808,7 +821,7 @@ export default function ProfileSettingsModal({
             /* TAB 2: Feature Toggles */
             <div className="space-y-4">
               <div className="p-3.5 rounded-xl bg-[#F7F7F5] border border-[#EAEAEC] text-xs text-[#9AA5B5]">
-                Customize which tabs and modules are visible to the patient. Turn off unneeded tabs to keep their experience simple and calm.
+                Choose which sections are visible and whether the patient can add, edit, or delete memories and loved ones. Delete permissions start turned off.
               </div>
 
               <div className="space-y-2.5">
@@ -870,7 +883,7 @@ export default function ProfileSettingsModal({
                   ) : (
                     <Check className="w-3.5 h-3.5" />
                   )}
-                  <span>Save Feature Settings</span>
+                  <span>Save Settings</span>
                 </button>
               </div>
             </div>

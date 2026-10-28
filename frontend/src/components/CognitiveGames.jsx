@@ -225,7 +225,7 @@ export default function CognitiveGames({ people = [], memories = [] }) {
 
             {/* Oversized Photo */}
             <div className="flex justify-center">
-              <div className="relative w-72 h-72 sm:w-80 sm:h-80 rounded-3xl overflow-hidden border-4 border-amber-200 shadow-xl bg-slate-100">
+              <div className="relative w-full max-w-[18rem] sm:max-w-[20rem] aspect-square rounded-3xl overflow-hidden border-4 border-amber-200 shadow-xl bg-slate-100">
                 <img
                   src={formatImageUrl(currentPerson.photo_url)}
                   alt="Loved one"

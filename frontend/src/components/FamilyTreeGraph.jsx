@@ -25,6 +25,7 @@ import {
   Smile,
   Compass,
   Pencil,
+  Trash2,
 } from 'lucide-react';
 import { formatImageUrl } from '../services/api';
 import { speakText, stopSpeech } from '../utils/speech';
@@ -331,6 +332,7 @@ export default function FamilyTreeGraph({
   patientProfile,
   onFilterMemoriesByPerson,
   onEditPerson,
+  onDeletePerson,
   voiceEnabled = true,
 }) {
   const [selectedPerson, setSelectedPerson] = useState(null);
@@ -552,7 +554,7 @@ export default function FamilyTreeGraph({
       </div>
 
       {/* Interactive Flow Canvas */}
-      <div className="relative h-[620px] w-full rounded-3xl border border-amber-200/80 overflow-hidden shadow-sm bg-[#FCFBF8]">
+      <div className="relative h-[min(620px,calc(100dvh-12rem))] min-h-[360px] w-full rounded-3xl border border-amber-200/80 overflow-hidden shadow-sm bg-[#FCFBF8]">
         <ReactFlow
           nodes={visibleNodes}
           edges={edges}
@@ -686,7 +688,7 @@ export default function FamilyTreeGraph({
                 <span>{isSpeaking ? 'Pause Audio' : 'Listen to Reassurance'}</span>
               </button>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-2">
                 {onEditPerson && !selectedPerson.is_patient && (
                   <button
                     onClick={() => {
@@ -699,6 +701,19 @@ export default function FamilyTreeGraph({
                   >
                     <Pencil className="w-4 h-4" />
                     <span>Edit</span>
+                  </button>
+                )}
+                {onDeletePerson && !selectedPerson.is_patient && (
+                  <button
+                    onClick={async () => {
+                      const deleted = await onDeletePerson(selectedPerson);
+                      if (deleted) handleCloseSpotlight();
+                    }}
+                    className="rounded-xl bg-rose-50 p-2.5 text-rose-700 transition hover:bg-rose-100"
+                    title={`Delete ${selectedPerson.name}`}
+                    aria-label={`Delete ${selectedPerson.name}`}
+                  >
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 )}
                 {onFilterMemoriesByPerson && !selectedPerson.is_patient && (

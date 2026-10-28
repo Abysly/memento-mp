@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   User,
   Heart,
@@ -46,6 +46,7 @@ export default function AddNewPatientModal({
 }) {
   const [currentStep, setCurrentStep] = useState(1); // 1: Identity, 2: Living, 3: Photo & Caregiver, 4: PIN
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLock = useRef(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   // Form Fields
@@ -128,6 +129,7 @@ export default function AddNewPatientModal({
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
+    if (submitLock.current) return;
     if (caregiverPin.length !== 4) {
       setErrorMsg('Please create a 4-digit caregiver PIN.');
       return;
@@ -136,6 +138,7 @@ export default function AddNewPatientModal({
       setErrorMsg('The caregiver PINs do not match.');
       return;
     }
+    submitLock.current = true;
     setIsSubmitting(true);
     setErrorMsg('');
 
@@ -150,7 +153,6 @@ export default function AddNewPatientModal({
             uploadErr?.response?.data?.detail ||
             'No face detected in the photo. Please upload a clear photo showing the patient\'s face.';
           setErrorMsg(detail);
-          setIsSubmitting(false);
           return;
         }
       }
@@ -203,6 +205,7 @@ export default function AddNewPatientModal({
       const detail = err?.response?.data?.detail || err?.message || 'Could not create patient profile.';
       setErrorMsg(detail);
     } finally {
+      submitLock.current = false;
       setIsSubmitting(false);
     }
   };
@@ -278,7 +281,6 @@ export default function AddNewPatientModal({
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Arthur Pendelton"
                     className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#EAEAEC] bg-white text-sm text-[#37384F] focus:border-[#89BE88] focus:ring-2 focus:ring-[#89BE88]/20 outline-none transition"
                   />
                 </div>
@@ -293,7 +295,6 @@ export default function AddNewPatientModal({
                     type="text"
                     value={preferredName}
                     onChange={(e) => setPreferredName(e.target.value)}
-                    placeholder="e.g. Artie"
                     className="w-full px-4 py-3 rounded-2xl border border-[#EAEAEC] bg-white text-sm text-[#37384F] focus:border-[#89BE88] focus:ring-2 focus:ring-[#89BE88]/20 outline-none transition"
                   />
                   <p className="text-[11px] text-[#9AA5B5] mt-1 font-medium">
@@ -372,7 +373,6 @@ export default function AddNewPatientModal({
                     type="text"
                     value={homeAddress}
                     onChange={(e) => setHomeAddress(e.target.value)}
-                    placeholder="e.g. Maplewood Cottage, Room 14B, Seattle, WA"
                     className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#EAEAEC] bg-white text-sm text-[#37384F] focus:border-[#89BE88] focus:ring-2 focus:ring-[#89BE88]/20 outline-none transition"
                   />
                 </div>
@@ -391,7 +391,6 @@ export default function AddNewPatientModal({
                     type="text"
                     value={roomDetails}
                     onChange={(e) => setRoomDetails(e.target.value)}
-                    placeholder="e.g. Corner room overlooking the garden and bird feeder"
                     className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#EAEAEC] bg-white text-sm text-[#37384F] focus:border-[#89BE88] focus:ring-2 focus:ring-[#89BE88]/20 outline-none transition"
                   />
                 </div>
@@ -554,7 +553,6 @@ export default function AddNewPatientModal({
                       type="text"
                       value={emergencyName}
                       onChange={(e) => setEmergencyName(e.target.value)}
-                      placeholder="e.g. Sarah Vance"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAEC] bg-white text-xs text-[#37384F] focus:border-[#89BE88] outline-none"
                     />
                   </div>
@@ -567,7 +565,6 @@ export default function AddNewPatientModal({
                       type="text"
                       value={emergencyRelation}
                       onChange={(e) => setEmergencyRelation(e.target.value)}
-                      placeholder="e.g. Daughter, Partner, Nurse"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAEC] bg-white text-xs text-[#37384F] focus:border-[#89BE88] outline-none"
                     />
                   </div>
@@ -583,7 +580,6 @@ export default function AddNewPatientModal({
                       type="tel"
                       value={emergencyPhone}
                       onChange={(e) => setEmergencyPhone(e.target.value)}
-                      placeholder="e.g. (555) 234-5678"
                       className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-[#EAEAEC] bg-white text-xs text-[#37384F] focus:border-[#89BE88] outline-none"
                     />
                   </div>
@@ -597,7 +593,6 @@ export default function AddNewPatientModal({
                     rows="2"
                     value={caregiverNote}
                     onChange={(e) => setCaregiverNote(e.target.value)}
-                    placeholder="e.g. You are safe, loved, and at home. Sarah will visit at 2:00 PM."
                     className="w-full px-3.5 py-2 rounded-xl border border-[#EAEAEC] bg-white text-xs text-[#37384F] focus:border-[#89BE88] outline-none resize-none"
                   />
                   <p className="text-[10px] text-[#9AA5B5] mt-0.5">

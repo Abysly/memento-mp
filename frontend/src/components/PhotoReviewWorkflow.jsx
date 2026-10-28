@@ -539,7 +539,7 @@ function ClusterInspectModal({ clusterId, knownPeople, onClose, onConfirmed }) {
 // ─── Cluster summary card ─────────────────────────────────────────────────────
 function ClusterCard({ cluster, onInspect, onDismiss }) {
   return (
-    <div className="bg-white rounded-2xl border border-[#EAEAEC] p-4 shadow-[0_2px_12px_rgba(55,56,79,0.02)] flex items-center justify-between gap-4">
+    <div className="bg-white rounded-2xl border border-[#EAEAEC] p-4 shadow-[0_2px_12px_rgba(55,56,79,0.02)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-[#F7F7F5] flex items-center justify-center">
           <Layers className="w-5 h-5 text-[#89BE88]" />
@@ -556,7 +556,7 @@ function ClusterCard({ cluster, onInspect, onDismiss }) {
           )}
         </div>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 self-end sm:self-auto">
         <button
           onClick={() => onInspect(cluster.cluster_id)}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F7F7F5] hover:bg-white border border-[#EAEAEC] text-[#37384F] text-xs font-semibold transition"

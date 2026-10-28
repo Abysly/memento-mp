@@ -694,7 +694,7 @@ export default function JourneyMap({ orientation, voiceEnabled = true, onOpenMar
       )}
 
       {/* Live Walk Metrics Dashboard (4 Cards) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: GPS Satellite Status */}
         <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center gap-4">
           <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
@@ -870,13 +870,20 @@ export default function JourneyMap({ orientation, voiceEnabled = true, onOpenMar
       </div>
 
       <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-end gap-3">
-        <form onSubmit={searchMapPlace} className="flex min-w-[240px] flex-1 gap-2"><label className="flex-1"><span className="mb-1 block text-xs font-semibold text-slate-600">Search places</span><input value={mapSearch} onChange={(e) => setMapSearch(e.target.value)} placeholder="Search a town, address, or landmark" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label><button className="self-end rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Search</button></form>
-        <div className="flex items-end gap-2"><label><span className="mb-1 block text-xs font-semibold text-slate-600">Latitude</span><input value={coordinateLat} onChange={e=>setCoordinateLat(e.target.value)} placeholder="10.0889" className="w-28 rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label><label><span className="mb-1 block text-xs font-semibold text-slate-600">Longitude</span><input value={coordinateLng} onChange={e=>setCoordinateLng(e.target.value)} placeholder="77.0595" className="w-28 rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label><button onClick={goToCoordinates} className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">Go to coordinates</button></div>
+        <form onSubmit={searchMapPlace} className="flex w-full min-w-0 flex-col gap-2 sm:flex-1 sm:flex-row">
+          <label className="min-w-0 flex-1"><span className="mb-1 block text-xs font-semibold text-slate-600">Search places</span><input value={mapSearch} onChange={(e) => setMapSearch(e.target.value)} placeholder="Search a town, address, or landmark" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label>
+          <button className="min-h-11 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white sm:self-end">Search</button>
+        </form>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-end">
+          <label className="min-w-0"><span className="mb-1 block text-xs font-semibold text-slate-600">Latitude</span><input value={coordinateLat} onChange={e=>setCoordinateLat(e.target.value)} className="w-full sm:w-28 rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label>
+          <label className="min-w-0"><span className="mb-1 block text-xs font-semibold text-slate-600">Longitude</span><input value={coordinateLng} onChange={e=>setCoordinateLng(e.target.value)} className="w-full sm:w-28 rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label>
+          <button onClick={goToCoordinates} className="col-span-2 min-h-11 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 sm:col-span-1">Go to coordinates</button>
+        </div>
       </div>
 
       {/* Main Map Container */}
       <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm relative">
-        <div className="h-[550px] w-full relative z-0">
+        <div className="h-[min(550px,calc(100dvh-13rem))] min-h-[320px] w-full relative z-0">
           <MapContainer
             center={focusCoordinates || homeCenter}
             zoom={focusCoordinates ? 16 : 15}

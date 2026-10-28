@@ -67,7 +67,19 @@ def list_photos(db: Session = Depends(get_db)):
             add(_photo(f"memory-{memory.id}", memory.image_url, "memory", memory.title, memory.date_occurred, memory.created_at, album=memory.category or "Memories"))
 
     for upload in db.query(PhotoUpload).all():
-        photo = _photo(f"upload-{upload.id}", f"/static/uploads/{upload.filename}", "upload", upload.filename, upload.captured_at, upload.created_at, upload.album)
+        filename = Path(upload.filename or "").name
+        upload_path = (PHOTO_UPLOADS_DIR / filename).resolve()
+        if (
+            not filename
+            or filename != upload.filename
+            or upload_path.parent != PHOTO_UPLOADS_DIR.resolve()
+            or not upload_path.is_file()
+        ):
+            # A deleted profile or removed media file can leave an upload row behind.
+            # Do not surface that orphan as a broken thumbnail in the photo library.
+            continue
+
+        photo = _photo(f"upload-{upload.id}", f"/static/uploads/{filename}", "upload", filename, upload.captured_at, upload.created_at, upload.album)
         photo["upload_id"] = upload.id
         add(photo)
 

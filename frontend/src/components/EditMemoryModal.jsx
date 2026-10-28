@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { X, Save, Loader2 } from 'lucide-react';
 import { updateMemory } from '../services/api';
 
@@ -15,16 +15,19 @@ export default function EditMemoryModal({ memory, onClose, onSaved }) {
     emotions: memory.emotions || '',
   }));
   const [saving, setSaving] = useState(false);
+  const submitLock = useRef(false);
   const [error, setError] = useState('');
 
   const setField = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitLock.current) return;
     if (!form.title.trim()) {
       setError('Please enter a memory title.');
       return;
     }
+    submitLock.current = true;
     setSaving(true);
     setError('');
     try {
@@ -34,6 +37,7 @@ export default function EditMemoryModal({ memory, onClose, onSaved }) {
     } catch (err) {
       setError(err?.response?.data?.detail || 'Could not save this memory. Please try again.');
     } finally {
+      submitLock.current = false;
       setSaving(false);
     }
   };

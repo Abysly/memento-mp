@@ -13,8 +13,11 @@ import {
   Play,
   Pause,
   Pencil,
+  Trash2,
+  Loader2,
+  Image as ImageIcon,
 } from 'lucide-react';
-import { formatImageUrl } from '../services/api';
+import { deleteMemory, formatImageUrl } from '../services/api';
 import { speakText, stopSpeech } from '../utils/speech';
 import EditMemoryModal from './EditMemoryModal';
 
@@ -30,12 +33,15 @@ export default function MemoryTimeline({
   voiceEnabled = true,
   focusMemoryId,
   canPatientEditMemories = false,
+  canPatientDeleteMemories = false,
   onMemoryUpdated,
 }) {
   const [activeStoryMemory, setActiveStoryMemory] = useState(null);
   const [speakingMemoryId, setSpeakingMemoryId] = useState(null);
   const [playingAudioMemoryId, setPlayingAudioMemoryId] = useState(null);
   const [editingMemory, setEditingMemory] = useState(null);
+  const [deletingMemoryId, setDeletingMemoryId] = useState(null);
+  const [memoryActionError, setMemoryActionError] = useState('');
   const currentAudioElementRef = useRef(null);
   useEffect(() => {
     if (!focusMemoryId) return;
@@ -77,6 +83,24 @@ export default function MemoryTimeline({
   const handleCloseStory = () => {
     stopAllAudio();
     setActiveStoryMemory(null);
+  };
+
+  const handleDeleteMemory = async (event, memory) => {
+    event.stopPropagation();
+    if (!canPatientDeleteMemories || !window.confirm(`Delete “${memory.title}” from the Memory Vault? This cannot be undone.`)) return;
+
+    setDeletingMemoryId(memory.id);
+    setMemoryActionError('');
+    try {
+      await deleteMemory(memory.id);
+      if (Number(activeStoryMemory?.id) === Number(memory.id)) handleCloseStory();
+      await onMemoryUpdated?.();
+    } catch (error) {
+      console.error('Could not delete memory:', error);
+      setMemoryActionError('Could not delete this memory. Please try again.');
+    } finally {
+      setDeletingMemoryId(null);
+    }
   };
 
   const handleToggleAudio = (memory, e) => {
@@ -142,17 +166,17 @@ export default function MemoryTimeline({
         subtitle: 'Visits, gentle tea time, and moments from recent days',
         items: [],
       },
-      'Last Summer & Recent Trips (2025–2026)': {
+      'Recent Years & Trips': {
         title: 'Recent Trips & Gatherings',
         subtitle: 'Scenic vacations, gardens, and family outings',
         items: [],
       },
-      'When The Kids Were Growing Up (Family Years)': {
+      'Family Years': {
         title: 'Family Years & Milestones',
         subtitle: 'Holidays, school celebrations, and laughing together',
         items: [],
       },
-      'From Your College & Youth Days (1970s)': {
+      'Youth & Early Life': {
         title: 'Youth & Early Life',
         subtitle: 'Graduations, weddings, and memorable beginnings',
         items: [],
@@ -166,14 +190,14 @@ export default function MemoryTimeline({
 
     items.forEach((mem) => {
       const era = mem.era || '';
-      if (era.includes('Week') || era.includes('Recent')) {
+      if (era.includes('Week') || era.includes('Recent Days')) {
         anchors['This Week & Recent Days'].items.push(mem);
-      } else if (era.includes('Summer') || era.includes('2025') || era.includes('2026')) {
-        anchors['Last Summer & Recent Trips (2025–2026)'].items.push(mem);
+      } else if (era.includes('Recent') || era.includes('Summer') || era.includes('2025') || era.includes('2026')) {
+        anchors['Recent Years & Trips'].items.push(mem);
       } else if (era.includes('Family') || era.includes('Kids') || era.includes('1980') || era.includes('1990')) {
-        anchors['When The Kids Were Growing Up (Family Years)'].items.push(mem);
+        anchors['Family Years'].items.push(mem);
       } else if (era.includes('College') || era.includes('Youth') || era.includes('1970')) {
-        anchors['From Your College & Youth Days (1970s)'].items.push(mem);
+        anchors['Youth & Early Life'].items.push(mem);
       } else {
         anchors['Treasured Moments'].items.push(mem);
       }
@@ -198,6 +222,11 @@ export default function MemoryTimeline({
 
   return (
     <div className="space-y-6 animate-fade-in select-none">
+      {memoryActionError && (
+        <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+          {memoryActionError}
+        </p>
+      )}
       {/* Header and Controls */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -288,13 +317,19 @@ export default function MemoryTimeline({
                       className="bg-white rounded-2xl overflow-hidden border border-[#EAEAEC] hover:border-[#89BE88]/50 shadow-[0_2px_12px_rgba(55,56,79,0.02)] hover:shadow-md transition-all flex flex-col cursor-pointer group"
                     >
                       {/* Photo Header */}
-                      <div className="relative h-56 w-full overflow-hidden bg-[#F7F7F5]">
-                        <img
-                          src={formatImageUrl(mem.image_url)}
-                          alt={mem.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
+                      <div className="relative h-56 w-full overflow-hidden bg-[#EEF2EE]">
+                        {mem.image_url ? (
+                          <img
+                            src={formatImageUrl(mem.image_url)}
+                            alt={mem.title}
+                            className="w-full h-full object-contain transition-transform duration-500"
+                          />
+                        ) : (
+                          <div className="flex h-full flex-col items-center justify-center gap-2 text-[#87908A]">
+                            <ImageIcon className="h-9 w-9 opacity-60" aria-hidden="true" />
+                            <span className="text-xs font-medium">No photo</span>
+                          </div>
+                        )}
 
                         {mem.date_occurred && (
                           <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur text-white text-[11px] font-bold">
@@ -302,16 +337,32 @@ export default function MemoryTimeline({
                           </span>
                         )}
 
-                        {canPatientEditMemories && (
-                          <button
-                            type="button"
-                            onClick={(event) => { event.stopPropagation(); setEditingMemory(mem); }}
-                            className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-xl border border-white/70 bg-white/95 px-2.5 py-1.5 text-xs font-bold text-[#37384F] shadow-sm transition hover:bg-white"
-                            title={`Edit ${mem.title}`}
-                          >
-                            <Pencil className="h-3.5 w-3.5 text-[#4A7B49]" />
-                            <span>Edit</span>
-                          </button>
+                        {(canPatientEditMemories || canPatientDeleteMemories) && (
+                          <div className="absolute right-3 top-3 flex items-center gap-1.5">
+                            {canPatientEditMemories && (
+                              <button
+                                type="button"
+                                onClick={(event) => { event.stopPropagation(); setEditingMemory(mem); }}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-white/70 bg-white/95 px-2.5 py-1.5 text-xs font-bold text-[#37384F] shadow-sm transition hover:bg-white"
+                                title={`Edit ${mem.title}`}
+                              >
+                                <Pencil className="h-3.5 w-3.5 text-[#4A7B49]" />
+                                <span>Edit</span>
+                              </button>
+                            )}
+                            {canPatientDeleteMemories && (
+                              <button
+                                type="button"
+                                onClick={(event) => handleDeleteMemory(event, mem)}
+                                disabled={deletingMemoryId === mem.id}
+                                className="inline-flex items-center justify-center rounded-xl border border-white/70 bg-white/95 p-2 text-rose-700 shadow-sm transition hover:bg-rose-50 disabled:opacity-60"
+                                title={`Delete ${mem.title}`}
+                                aria-label={`Delete ${mem.title}`}
+                              >
+                                {deletingMemoryId === mem.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                              </button>
+                            )}
+                          </div>
                         )}
 
                         {/* Recorded Voice Badge / Button */}
@@ -412,16 +463,22 @@ export default function MemoryTimeline({
               <X className="w-5 h-5" />
             </button>
 
-            <div className="relative h-64 w-full overflow-hidden bg-[#F7F7F5]">
-              <img
-                src={formatImageUrl(activeStoryMemory.image_url)}
-                alt={activeStoryMemory.title}
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-white via-transparent to-transparent" />
+            <div className="relative h-64 w-full overflow-hidden bg-[#EEF2EE]">
+              {activeStoryMemory.image_url ? (
+                <img
+                  src={formatImageUrl(activeStoryMemory.image_url)}
+                  alt={activeStoryMemory.title}
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center gap-2 text-[#87908A]">
+                  <ImageIcon className="h-10 w-10 opacity-60" aria-hidden="true" />
+                  <span className="text-sm font-medium">No photo for this memory</span>
+                </div>
+              )}
             </div>
 
-            <div className="p-6 -mt-6 relative space-y-4">
+            <div className="p-6 relative space-y-4">
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
                   {activeStoryMemory.date_occurred && (

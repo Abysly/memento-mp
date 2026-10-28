@@ -7,6 +7,7 @@ from app.core.database import get_db
 from app.models.person import Person
 from app.models.orientation import PatientProfile
 from app.services.face_detector import assert_face_detected
+from app.services.face_service import BASE_DIR
 from app.schemas.person import (
     PersonCreate,
     PersonResponse,
@@ -306,8 +307,7 @@ async def upload_person_photo(file: UploadFile = File(...)):
         ext = ".jpg"
 
     filename = f"person_{uuid.uuid4().hex[:12]}{ext}"
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-    upload_dir = os.path.join(base_dir, "ai_tests", "uploads")
+    upload_dir = os.path.join(BASE_DIR, "ai_tests", "uploads")
     os.makedirs(upload_dir, exist_ok=True)
     file_path = os.path.join(upload_dir, filename)
 

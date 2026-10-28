@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Pill, Trash2, CheckCircle2, Clock, Plus, AlertCircle, Sparkles, UserCheck, History, XCircle, CalendarDays } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Pill, Trash2, CheckCircle2, Clock, Plus, AlertCircle, Sparkles, UserCheck, History, XCircle, CalendarDays, Loader2 } from 'lucide-react';
 import { getAllMedications, createMedication, deleteMedication, getMedicationHistory } from '../services/api';
 
 const DEFAULT_SCHEDULE_TIMES = {
@@ -13,6 +13,7 @@ export default function CaregiverMedicationTab({ patientName = 'Patient', onData
   const [medications, setMedications] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLock = useRef(false);
   const [feedbackMsg, setFeedbackMsg] = useState({ type: '', text: '' });
   const [medicationHistory, setMedicationHistory] = useState([]);
   const [historyDays, setHistoryDays] = useState(30);
@@ -74,12 +75,14 @@ export default function CaregiverMedicationTab({ patientName = 'Patient', onData
 
   const handleSaveMedication = async (e) => {
     e.preventDefault();
+    if (submitLock.current) return;
     if (!name.trim() || !dosage.trim()) {
       setFeedbackMsg({ type: 'error', text: 'Please enter both medication name and dosage.' });
       return;
     }
 
     try {
+      submitLock.current = true;
       setIsSubmitting(true);
       setFeedbackMsg({ type: '', text: '' });
 
@@ -113,6 +116,7 @@ export default function CaregiverMedicationTab({ patientName = 'Patient', onData
       console.error('Error saving medication:', err);
       setFeedbackMsg({ type: 'error', text: 'Failed to save medication. Please check the backend connection.' });
     } finally {
+      submitLock.current = false;
       setIsSubmitting(false);
     }
   };
@@ -301,7 +305,7 @@ export default function CaregiverMedicationTab({ patientName = 'Patient', onData
                   disabled={isSubmitting}
                   className="w-full px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
-                  <Plus className="w-4 h-4" />
+                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
                   <span>{isSubmitting ? 'Saving Prescription...' : `Add to ${patientName}'s Schedule`}</span>
                 </button>
               </div>

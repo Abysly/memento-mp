@@ -19,13 +19,21 @@ def seed_database(db: Session):
             emergency_contact_phone="(555) 234-5678",
             emergency_contact_relation="Daughter",
             caregiver_note="Good morning Eleanor! Today is a bright and beautiful day. Sarah is coming to visit at 2:00 PM with your favorite chamomile tea. You are safe, loved, and at home.",
-            avatar_url="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80",
+            avatar_url="/static/demo_people/eleanor.jpg",
             diagnosis_stage="Mild Cognitive Shift",
             is_active=True,
             enabled_features='{"today":true,"memories":true,"people":true,"journey":true,"scanner":true,"companion":true,"games":true,"addMemory":true,"voice":true,"reassurance":true}'
         )
         db.add(profile1)
         db.commit()
+    else:
+        profile = db.query(PatientProfile).filter(PatientProfile.full_name == "Eleanor Vance").first()
+        if profile and profile.avatar_url in {
+            "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80",
+            None,
+        }:
+            profile.avatar_url = "/static/demo_people/eleanor.jpg"
+            db.commit()
 
     # 2. Seed Daily Routines
     if db.query(DailyRoutine).count() == 0:
@@ -77,7 +85,7 @@ def seed_database(db: Session):
                 bio="Your devoted daughter who lives nearby in Seattle. She has your kind smile and works as a landscape architect.",
                 key_memories_summary="Loves baking apple pies with you, bringing fresh flowers, and visiting every Tuesday and Saturday.",
                 phone_number="(555) 234-5678",
-                photo_url="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80",
+                photo_url="/static/demo_people/sarah.jpg",
                 last_seen="Yesterday afternoon",
                 family_role="child",
                 related_to="Eleanor Vance",
@@ -89,7 +97,7 @@ def seed_database(db: Session):
                 bio="Your enthusiastic grandson. He is brilliant with technology and computers, and always brings warmth, jokes, and treats when visiting.",
                 key_memories_summary="Walked through Munnar with you, helped set up your audio music player, and loves family tea time.",
                 phone_number="(555) 432-8765",
-                photo_url="/static/known_faces/abhijith.jpeg",
+                photo_url="/static/demo_people/abhijith.jpg",
                 last_seen="Last weekend",
                 family_role="grandchild",
                 related_to="Sarah Vance",
@@ -101,7 +109,7 @@ def seed_database(db: Session):
                 bio="Your cheerful nephew who loves nature photography and travel. Always brings joy, patience, and wonderful outdoor stories.",
                 key_memories_summary="Took scenic photos with you on your trip, always checks up on your comfort and smiles.",
                 phone_number="(555) 876-1234",
-                photo_url="/static/known_faces/hari.jpeg",
+                photo_url="/static/demo_people/hari.jpg",
                 last_seen="Two weeks ago",
                 family_role="nephew",
                 related_to="Eleanor Vance",
@@ -113,7 +121,7 @@ def seed_database(db: Session):
                 bio="Your 12-year-old granddaughter. She is artistic, bubbly, and loves showing you her watercolor paintings.",
                 key_memories_summary="Painted the framed watercolor painting of hummingbirds hanging next to your reading chair.",
                 phone_number="(555) 345-6789",
-                photo_url="https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=400&q=80",
+                photo_url="/static/demo_people/maya.jpg",
                 last_seen="Sunday morning",
                 family_role="grandchild",
                 related_to="Sarah Vance",
@@ -125,7 +133,7 @@ def seed_database(db: Session):
                 bio="Your trusted doctor for over 10 years. Known for her gentle bedside manner, attentive care, and calming presence.",
                 key_memories_summary="Always praises how well you care for your plants and ensures your comfort every month.",
                 phone_number="(555) 998-0011",
-                photo_url="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=400&q=80",
+                photo_url="/static/demo_people/linda.jpg",
                 last_seen="Last month",
                 family_role="care_circle",
                 related_to="Eleanor Vance",
@@ -144,6 +152,16 @@ def seed_database(db: Session):
             "Dr. Linda Evans": ("care_circle", "Eleanor Vance", 1),
         }
         for person in db.query(Person).all():
+            seeded_photo_map = {
+                "Sarah Vance": ("https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80", "/static/demo_people/sarah.jpg"),
+                "Abhijith": ("/static/known_faces/abhijith.jpeg", "/static/demo_people/abhijith.jpg"),
+                "Hari": ("/static/known_faces/hari.jpeg", "/static/demo_people/hari.jpg"),
+                "Maya Vance": ("https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=400&q=80", "/static/demo_people/maya.jpg"),
+                "Dr. Linda Evans": ("https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=400&q=80", "/static/demo_people/linda.jpg"),
+            }
+            old_photo, local_photo = seeded_photo_map.get(person.name, (None, None))
+            if local_photo and person.photo_url in {old_photo, None}:
+                person.photo_url = local_photo
             if person.name in role_map and (person.family_role is None or person.generation is None):
                 role, parent, gen = role_map[person.name]
                 person.family_role = role

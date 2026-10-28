@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import CoordinatePicker from './CoordinatePicker';
+import { mergeLocationCoordinates } from '../utils/location';
 import {
   X,
   Plus,
@@ -52,13 +53,13 @@ const PRESET_PHOTOS = [
   {
     label: 'Family Dinner',
     url: 'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=800&q=80',
-    era: 'When The Kids Were Growing Up (Family Years)',
+    era: 'Family Years',
     category: 'Family',
   },
   {
     label: 'Scenic Vacation',
     url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
-    era: 'Last Summer & Recent Trips (2025–2026)',
+    era: 'Recent Years & Trips',
     category: 'Travel',
   },
 ];
@@ -123,6 +124,7 @@ export default function AddMemoryModal({
   const audioChunksRef = useRef([]);
   const previewAudioElementRef = useRef(null);
   const timerIntervalRef = useRef(null);
+  const memorySubmitLock = useRef(false);
 
   // Live Speech-to-Text Dictation Hook
   const {
@@ -412,18 +414,17 @@ export default function AddMemoryModal({
   // Submit memory creation
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (memorySubmitLock.current) return;
     if (!title.trim()) {
       setErrorMessage('Please enter a memory title.');
       return;
     }
 
+    memorySubmitLock.current = true;
     setIsSaving(true);
     setErrorMessage('');
 
-    const finalImageUrl =
-      imageUrl ||
-      photoPreview ||
-      'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=800&q=80';
+    const finalImageUrl = imageUrl || null;
 
     try {
       await createMemory({
@@ -473,6 +474,7 @@ export default function AddMemoryModal({
     } catch (err) {
       console.error('Error saving memory:', err);
       setErrorMessage('Failed to save memory. Please check your connection and try again.');
+      memorySubmitLock.current = false;
       setIsSaving(false);
     }
   };
@@ -672,7 +674,6 @@ export default function AddMemoryModal({
                     setImageUrl(e.target.value);
                     setPhotoPreview('');
                   }}
-                  placeholder="Paste direct image link: https://..."
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm bg-white"
                 />
                 {imageUrl && (
@@ -753,7 +754,6 @@ export default function AddMemoryModal({
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Afternoon Tea in the Tea Gardens"
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-base font-serif-warm font-semibold text-slate-900"
               />
             </div>
@@ -771,14 +771,14 @@ export default function AddMemoryModal({
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm bg-white font-medium"
                 >
                   <option value="This Week & Recent Days">🌸 This Week & Recent Days</option>
-                  <option value="Last Summer & Recent Trips (2025–2026)">
-                    ☀️ Last Summer & Recent Trips (2025–2026)
+                  <option value="Recent Years & Trips">
+                    ☀️ Recent Years & Trips
                   </option>
-                  <option value="When The Kids Were Growing Up (Family Years)">
-                    🏡 When The Kids Were Growing Up (Family Years)
+                  <option value="Family Years">
+                    🏡 Family Years
                   </option>
-                  <option value="From Your College & Youth Days (1970s)">
-                    🎓 From Your College & Youth Days (1970s)
+                  <option value="Youth & Early Life">
+                    🎓 Youth & Early Life
                   </option>
                 </select>
               </div>
@@ -810,7 +810,6 @@ export default function AddMemoryModal({
                   type="text"
                   value={dateOccurred}
                   onChange={(e) => setDateOccurred(e.target.value)}
-                  placeholder="e.g. August 2026 or Summer 1984"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm"
                 />
               </div>
@@ -824,10 +823,14 @@ export default function AddMemoryModal({
                   type="text"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  placeholder="e.g. Munnar, Kerala or Maplewood Garden"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm"
                 />
-                <CoordinatePicker latitude={latitude} longitude={longitude} onChange={(lat, lng) => { setLatitude(lat); setLongitude(lng); }} />
+                <CoordinatePicker latitude={latitude} longitude={longitude} onChange={(lat, lng) => {
+                  const nextLocation = mergeLocationCoordinates(location, latitude, longitude, lat, lng);
+                  setLatitude(lat);
+                  setLongitude(lng);
+                  setLocation(nextLocation);
+                }} />
               </div>
             </div>
 
@@ -841,7 +844,6 @@ export default function AddMemoryModal({
                 type="text"
                 value={taggedPeople}
                 onChange={(e) => setTaggedPeople(e.target.value)}
-                placeholder="e.g. Sarah Vance, Abhijith, Hari"
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm"
               />
 
@@ -1032,7 +1034,6 @@ export default function AddMemoryModal({
                   rows={2}
                   value={anecdote}
                   onChange={(e) => setAnecdote(e.target.value)}
-                  placeholder="Words will type here as you speak, or type details like: 'We had warm chamomile tea while listening to the birds...'"
                   className="w-full px-4 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm bg-white font-medium"
                 />
               </div>

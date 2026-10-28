@@ -62,7 +62,7 @@ export default function GroundingModal({ isOpen, onClose, orientation }) {
       aria-labelledby="grounding-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-fade-in"
     >
-      <div className="bg-white border border-[#EAEAEC] rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative text-[#37384F]">
+      <div className="bg-white border border-[#EAEAEC] rounded-3xl max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-8 shadow-2xl relative text-[#37384F]">
         <button
           onClick={onClose}
           className="absolute top-5 right-5 p-2 rounded-full bg-[#F7F7F5] hover:bg-[#EDEDED] text-[#37384F] transition"

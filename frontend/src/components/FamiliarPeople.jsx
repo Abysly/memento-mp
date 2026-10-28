@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Users,
   Phone,
@@ -15,12 +15,13 @@ import {
   Loader2,
   Upload,
   Pencil,
+  Trash2,
 } from 'lucide-react';
-import { createPerson, formatImageUrl, getFamilyTree, getRecognizedPersonPhotos, updatePerson, uploadPersonPhoto } from '../services/api';
+import { createPerson, deletePerson, formatImageUrl, getFamilyTree, getRecognizedPersonPhotos, updatePerson, uploadPersonPhoto } from '../services/api';
 import { speakText, stopSpeech } from '../utils/speech';
 import FamilyTreeGraph from './FamilyTreeGraph';
 
-export default function FamiliarPeople({ people = [], patientProfile, onFilterMemoriesByPerson, onDataChanged, canPatientAddLovedOnes = true }) {
+export default function FamiliarPeople({ people = [], patientProfile, onFilterMemoriesByPerson, onDataChanged, canPatientAddLovedOnes = true, canPatientDeleteLovedOnes = false }) {
   const [speakingPersonId, setSpeakingPersonId] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeView, setActiveView] = useState('tree'); // 'tree' | 'grid'
@@ -34,7 +35,11 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
   const [newPersonPhotoPreview, setNewPersonPhotoPreview] = useState('');
   const [editingPerson, setEditingPerson] = useState(null);
   const [isSavingPerson, setIsSavingPerson] = useState(false);
+  const personSubmitLock = useRef(false);
   const [personFormError, setPersonFormError] = useState('');
+  const [personActionSuccess, setPersonActionSuccess] = useState('');
+  const [personActionError, setPersonActionError] = useState('');
+  const [deletingPersonId, setDeletingPersonId] = useState(null);
   const [galleryPerson, setGalleryPerson] = useState(null);
   const [recognizedPhotos, setRecognizedPhotos] = useState([]);
   const [galleryLoading, setGalleryLoading] = useState(false);
@@ -96,9 +101,12 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
 
   const handleAddPerson = async (event) => {
     event.preventDefault();
+    if (personSubmitLock.current) return;
     if (!newPersonName.trim() || !newPersonRelationship.trim()) return;
+    personSubmitLock.current = true;
     setIsSavingPerson(true);
     setPersonFormError('');
+    setPersonActionSuccess('');
     try {
       let photoUrl = null;
       if (newPersonPhoto) {
@@ -115,6 +123,7 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
       };
       if (editingPerson) await updatePerson(editingPerson.id, personData);
       else await createPerson(personData);
+      setPersonActionSuccess(editingPerson ? 'Loved one updated successfully.' : `${newPersonName.trim()} was added successfully.`);
       setNewPersonName('');
       setNewPersonRelationship('');
       setNewPersonBio('');
@@ -128,6 +137,7 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
       console.error('Error adding loved one:', err);
       setPersonFormError(err?.response?.data?.detail || 'Could not add this loved one. Please try again.');
     } finally {
+      personSubmitLock.current = false;
       setIsSavingPerson(false);
     }
   };
@@ -143,6 +153,32 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
     setIsAddPersonOpen(true);
   };
 
+  const handleDeletePerson = async (person) => {
+    if (!canPatientDeleteLovedOnes || !person || person.is_patient) return false;
+    if (!window.confirm(`Remove ${person.name} from Who’s Who? This cannot be undone.`)) return false;
+
+    const personId = Number(String(person.id).replace(/^person-/, ''));
+    if (!Number.isFinite(personId)) return false;
+
+    setDeletingPersonId(personId);
+    setPersonActionError('');
+    try {
+      await deletePerson(personId);
+      if (Number(speakingPersonId) === personId) stopSpeech();
+      setSpeakingPersonId(null);
+      if (Number(galleryPerson?.id) === personId) setGalleryPerson(null);
+      await loadTreeData();
+      await onDataChanged?.();
+      return true;
+    } catch (error) {
+      console.error('Could not delete loved one:', error);
+      setPersonActionError(error?.response?.data?.detail || 'Could not remove this loved one. Please try again.');
+      return false;
+    } finally {
+      setDeletingPersonId(null);
+    }
+  };
+
   const filteredPeople = people.filter(
     (p) =>
       p.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -151,6 +187,7 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
 
   return (
     <div className="space-y-6 animate-fade-in select-none">
+      {personActionSuccess && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">{personActionSuccess}</div>}
       {/* Header and View Switcher */}
       <div className="flex flex-col items-start gap-4">
         <div className="flex w-full items-center justify-between gap-4">
@@ -185,6 +222,7 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
             </button>
           )}
         </div>
+        {personActionError && <p role="alert" className="w-full rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{personActionError}</p>}
 
         {/* Add Loved One and View Switcher */}
         <div className="flex flex-wrap items-center gap-3">
@@ -229,11 +267,11 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
       </div>
 
       {canPatientAddLovedOnes && isAddPersonOpen && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#37384F]/40 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsAddPersonOpen(false); }}>
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#37384F]/40 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !isSavingPerson) { setIsAddPersonOpen(false); setEditingPerson(null); } }}>
           <form onSubmit={handleAddPerson} className="w-full max-w-md space-y-4 rounded-2xl border border-[#EAEAEC] bg-white p-5 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="add-loved-one-title">
             <div className="flex items-center justify-between">
               <h3 id="add-loved-one-title" className="text-lg font-bold text-[#37384F]">{editingPerson ? 'Edit loved one' : 'Add a loved one'}</h3>
-              <button type="button" onClick={() => { setIsAddPersonOpen(false); setEditingPerson(null); }} className="rounded-full p-1 text-[#9AA5B5] hover:bg-[#F7F7F5]" aria-label="Close">
+              <button type="button" disabled={isSavingPerson} onClick={() => { setIsAddPersonOpen(false); setEditingPerson(null); }} className="rounded-full p-1 text-[#9AA5B5] hover:bg-[#F7F7F5] disabled:opacity-50" aria-label="Close">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -243,7 +281,7 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
             </label>
             <label className="block space-y-1 text-xs font-semibold text-[#37384F]">
               Relationship <span className="text-rose-500">*</span>
-              <input required value={newPersonRelationship} onChange={(event) => setNewPersonRelationship(event.target.value)} className="w-full rounded-xl border border-[#EAEAEC] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#89BE88]/50" placeholder="For example, daughter or friend" />
+              <input required value={newPersonRelationship} onChange={(event) => setNewPersonRelationship(event.target.value)} className="w-full rounded-xl border border-[#EAEAEC] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#89BE88]/50" />
             </label>
             <label className="block space-y-1 text-xs font-semibold text-[#37384F]">
               A little about them
@@ -278,8 +316,8 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
             </div>
             {personFormError && <p role="alert" className="text-xs text-rose-600">{personFormError}</p>}
             <div className="flex justify-end gap-2 pt-1">
-              <button type="button" onClick={() => { setIsAddPersonOpen(false); setEditingPerson(null); }} className="rounded-xl border border-[#EAEAEC] px-4 py-2 text-xs font-bold text-[#37384F] hover:bg-[#F7F7F5]">Cancel</button>
-              <button type="submit" disabled={isSavingPerson} className="rounded-xl bg-[#89BE88] px-4 py-2 text-xs font-bold text-white hover:bg-[#7FAF7E] disabled:opacity-60">{isSavingPerson ? 'Saving…' : editingPerson ? 'Save changes' : 'Add loved one'}</button>
+              <button type="button" disabled={isSavingPerson} onClick={() => { setIsAddPersonOpen(false); setEditingPerson(null); }} className="rounded-xl border border-[#EAEAEC] px-4 py-2 text-xs font-bold text-[#37384F] hover:bg-[#F7F7F5] disabled:opacity-50">Cancel</button>
+              <button type="submit" disabled={isSavingPerson} className="inline-flex items-center gap-2 rounded-xl bg-[#89BE88] px-4 py-2 text-xs font-bold text-white hover:bg-[#7FAF7E] disabled:opacity-60">{isSavingPerson && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{isSavingPerson ? 'Saving…' : editingPerson ? 'Save changes' : 'Add loved one'}</button>
             </div>
           </form>
         </div>
@@ -308,6 +346,7 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
               const person = people.find((entry) => Number(entry.id) === personId);
               if (person) openEditPerson(person);
             } : undefined}
+            onDeletePerson={canPatientDeleteLovedOnes ? handleDeletePerson : undefined}
           />
         </div>
       ) : (
@@ -387,7 +426,7 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
                     <span>{isNarrating ? 'Speaking...' : 'Listen'}</span>
                   </button>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
                     {canPatientAddLovedOnes && (
                       <button
                         type="button"
@@ -397,6 +436,18 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
                       >
                         <Pencil className="h-3.5 w-3.5 text-[#89BE88]" />
                         <span>Edit</span>
+                      </button>
+                    )}
+                    {canPatientDeleteLovedOnes && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePerson(person)}
+                        disabled={deletingPersonId === person.id}
+                        className="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
+                        title={`Delete ${person.name}`}
+                        aria-label={`Delete ${person.name}`}
+                      >
+                        {deletingPersonId === person.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                       </button>
                     )}
                     <button

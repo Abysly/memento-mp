@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { Activity, Heart, LoaderCircle, Send } from 'lucide-react';
 import { createMoodCheckIn, getMoodCheckIns } from '../services/api';
 import { formatLocalDate, getMoodOption, MOOD_OPTIONS } from '../utils/moods';
@@ -18,6 +18,7 @@ export default function DailyMoodCheckIn() {
   const [checkIns, setCheckIns] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const submitLock = useRef(false);
   const [error, setError] = useState('');
   const todayString = formatLocalDate(today);
   const sevenDays = useMemo(() => getLastSevenDates(today), [today]);
@@ -57,7 +58,9 @@ export default function DailyMoodCheckIn() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitLock.current) return;
     if (!mood || todayCheckIn) return;
+    submitLock.current = true;
     setIsSaving(true);
     setError('');
     try {
@@ -71,6 +74,7 @@ export default function DailyMoodCheckIn() {
         setError('Could not save your check-in. Please try again.');
       }
     } finally {
+      submitLock.current = false;
       setIsSaving(false);
     }
   };
@@ -119,7 +123,7 @@ export default function DailyMoodCheckIn() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div role="radiogroup" aria-label="Choose how you feel" className="grid grid-cols-5 gap-2">
+            <div role="radiogroup" aria-label="Choose how you feel" className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               {MOOD_OPTIONS.map((option) => (
                 <button
                   key={option.value}
@@ -148,7 +152,7 @@ export default function DailyMoodCheckIn() {
             </label>
             {error && <p role="alert" className="text-xs font-semibold text-rose-700">{error}</p>}
             <button type="submit" disabled={!mood || isSaving} className="inline-flex items-center gap-2 rounded-xl bg-[#89BE88] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#7FAF7E] disabled:cursor-not-allowed disabled:opacity-50">
-              <Send className="h-3.5 w-3.5" />
+              {isSaving ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
               {isSaving ? 'Saving check-in…' : 'Save today’s check-in'}
             </button>
           </form>

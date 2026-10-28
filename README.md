@@ -302,7 +302,7 @@ cd Memento
 
 ---
 
-### Step 3: Frontend Setup
+### Step 3: Frontend Setup (HTTPS)
 1. Open a new terminal and navigate to the `frontend` directory:
    ```bash
    cd frontend
@@ -311,14 +311,26 @@ cd Memento
    ```bash
    npm install
    ```
-3. Start the Vite development server:
+3. From the repository root, create the local HTTPS certificate (Windows):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\setup_https.ps1
+   ```
+   The script trusts the certificate on this computer and saves a public root certificate at `frontend/certs/memento-local-root.cer`.
+4. Start the Vite development server:
    ```bash
    npm run dev -- --port 5173
    ```
-4. Open your browser and navigate to:
+5. Open your browser and navigate to:
    ```
-   http://127.0.0.1:5173
+   https://localhost:5173
    ```
+
+You can also run `run_memento.bat` from the repository root; it starts both servers and opens the HTTPS app. The API and uploaded media requests are forwarded through the HTTPS frontend to FastAPI.
+
+#### Open Memento on a phone
+Keep the phone and computer on the same Wi-Fi. The certificate setup script prints the computer's local network address; open `https://<that-address>:5173` on the phone. Transfer `frontend/certs/memento-local-root.cer` to the phone and install it as a trusted CA certificate first. Certificate installation steps differ by phone platform. Re-run `setup_https.ps1` if the computer's local network address changes, then install the newly generated root certificate on the phone.
+
+After opening Memento over HTTPS, allow browser notifications in the app when prompted. Browser notification support and permission controls vary by phone/browser.
 
 ---
 

@@ -1,20 +1,31 @@
 import axios from 'axios';
 
-const HOST = window.location.hostname || 'localhost';
-const BACKEND_URL = `http://${HOST}:8000`;
-export const API_BASE_URL = `${BACKEND_URL}/api/v1`;
+// Keep API and uploaded media requests on the same origin as the app. Vite
+// forwards them to FastAPI during local development, avoiding mixed content
+// when the app is opened over HTTPS on a phone.
+export const API_BASE_URL = '/api/v1';
 const API = axios.create({
   baseURL: API_BASE_URL,
   timeout: 30000,
 });
 
 export const formatImageUrl = (url) => {
-  if (!url) return 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=800&q=80';
-  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
+  if (!url) return null;
+  if (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('https://')) {
     return url;
   }
-  // If it's a relative /static url served by backend
-  return `${BACKEND_URL}${url}`;
+  // Backend media URLs can be relative or absolute. Route local backend URLs
+  // through Vite so HTTPS pages never request an insecure HTTP resource.
+  if (url.startsWith('http://')) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.port === '8000') return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    } catch {
+      // Keep malformed external URLs unchanged so the browser reports them.
+    }
+    return url;
+  }
+  return url;
 };
 
 // --- Memories ---
@@ -515,7 +526,7 @@ export const getPendingFaces = async () => {
 
 /** URL to a cropped JPEG of a specific face (use as <img src={...}> directly). */
 export const getFaceCropUrl = (faceId) =>
-  `${BACKEND_URL}/api/v1/recognition/faces/${encodeURIComponent(faceId)}/crop`;
+  `/api/v1/recognition/faces/${encodeURIComponent(faceId)}/crop`;
 
 /** List all known people in the face recognition store. */
 export const getRecognitionPeople = async () => {

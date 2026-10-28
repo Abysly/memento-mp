@@ -16,6 +16,8 @@ from app.models.medication import Medication, MedicationLog
 from app.models.location import Location, Geofence
 from app.schemas.companion import CompanionChatResponse
 from app.models.calendar import CalendarEvent
+from app.models.photo import PhotoUpload
+from app.models.mood_checkin import MoodCheckIn
 from app.services.medication_safety import (
     analyze_medication_query,
     build_medication_safety_instructions,
@@ -422,6 +424,74 @@ class CompanionService:
             "xml_context_preview": data["xml_context"][:1000] + "\n...[truncated for preview]",
         }
 
+    def build_database_context(self, db: Session, question: str = "") -> str:
+        """Serialize useful patient records for chat grounding, including fields
+        intentionally omitted from the compact linked-tag display (such as coordinates).
+        Authentication secrets and quiz answer keys are never included.
+        """
+        profile = db.query(PatientProfile).filter(PatientProfile.is_active == True).first()
+        if not profile:
+            profile = db.query(PatientProfile).first()
+
+        def records(model, fields, query=None):
+            rows = (db.query(model) if query is None else query).all()
+            return [{field: getattr(row, field, None) for field in fields} for row in rows]
+
+        patient_meds = get_active_patient_medications(db, profile)
+        patient_med_ids = [med.id for med in patient_meds]
+        location_user_id = (profile.preferred_name if profile and profile.preferred_name else "eleanor")
+        event_query = db.query(CalendarEvent)
+        mood_query = db.query(MoodCheckIn)
+        if profile:
+            event_query = event_query.filter((CalendarEvent.patient_id == profile.id) | (CalendarEvent.patient_id.is_(None)))
+            mood_query = mood_query.filter(MoodCheckIn.patient_id == profile.id)
+        med_log_query = db.query(MedicationLog).filter(MedicationLog.medication_id.in_(patient_med_ids)) if patient_med_ids else db.query(MedicationLog).filter(MedicationLog.medication_id == -1)
+
+        data = {
+            "patient_profile": ({field: getattr(profile, field, None) for field in (
+                "full_name", "preferred_name", "gender", "date_of_birth", "age",
+                "home_address", "room_details", "emergency_contact_name",
+                "emergency_contact_phone", "emergency_contact_relation",
+                "caregiver_note", "diagnosis_stage",
+            )} if profile else None),
+            "people": records(Person, ("id", "name", "relationship", "gender", "date_of_birth", "age", "bio", "key_memories_summary", "last_seen", "family_role", "related_to", "generation")),
+            "memories": records(Memory, ("id", "title", "description", "ai_story", "date_occurred", "era", "location", "latitude", "longitude", "category", "tagged_people", "emotions")),
+            "locations": records(Location, ("id", "latitude", "longitude", "timestamp", "address"), db.query(Location).filter(Location.user_id == location_user_id).order_by(Location.timestamp.desc())),
+            "safe_zones": records(Geofence, ("id", "center_latitude", "center_longitude", "radius_meters", "zone_name", "is_active"), db.query(Geofence).filter(Geofence.user_id == location_user_id)),
+            "medications": [{field: getattr(row, field, None) for field in ("id", "name", "purpose", "dosage", "pill_type", "pill_color", "time_of_day", "scheduled_time", "with_food", "instructions", "prescribed_by", "is_active")} for row in patient_meds],
+            "medication_logs": records(MedicationLog, ("medication_id", "date_str", "status", "taken_at", "logged_by"), med_log_query),
+            "daily_routines": records(DailyRoutine, ("id", "time_str", "title", "description", "completed", "duration_minutes", "category", "is_enabled", "linked_person_id", "linked_medication_id", "linked_memory_id")),
+            "calendar_events": records(CalendarEvent, ("id", "title", "description", "event_date", "start_time", "end_time", "duration_minutes", "is_all_day", "is_routine", "is_note", "is_annual", "category", "location", "latitude", "longitude", "linked_person_id"), event_query),
+            "mood_checkins": records(MoodCheckIn, ("date_str", "mood", "note"), mood_query.order_by(MoodCheckIn.date_str.desc())),
+            "photo_library": records(PhotoUpload, ("filename", "album", "captured_at")),
+        }
+
+        # The linked tags already provide a compact overview of every domain. Add
+        # expanded records only for domains likely to answer this turn, keeping the
+        # prompt small without making any domain unavailable to the conversation.
+        domain_terms = {
+            "people": ("family", "person", "people", "who", "wife", "husband", "daughter", "son", "sister", "brother", "friend", "caregiver", "doctor", "relative"),
+            "memories": ("memory", "memories", "remember", "story", "past", "photo", "picture", "holiday", "trip", "childhood", "where did", "when did"),
+            "locations": ("where", "location", "journey", "route", "place", "coordinate", "latitude", "longitude", "safe zone", "geofence"),
+            "safe_zones": ("where am", "where is", "safe zone", "geofence", "home"),
+            "medications": ("medication", "medicine", "medicines", "pill", "dose", "dosage", "prescription", "doctor", "taken", "tablet", "capsule"),
+            "daily_routines": ("routine", "daily", "usually", "every day", "breakfast", "lunch", "dinner", "activity"),
+            "calendar_events": ("schedule", "calendar", "appointment", "event", "today", "tomorrow", "yesterday", "week", "month", "visit", "meeting"),
+            "mood_checkins": ("mood", "feeling", "felt", "sad", "happy", "anxious", "upset", "check-in", "checkin"),
+            "photo_library": ("photo library", "uploaded photo", "album", "picture collection"),
+        }
+        normalized_question = question.lower()
+        selected_domains = {
+            domain for domain, terms in domain_terms.items()
+            if any(term in normalized_question for term in terms)
+        }
+        if not selected_domains or any(term in normalized_question for term in ("everything", "all about", "tell me about", "what do you know", "overview")):
+            selected_domains = set(domain_terms)
+
+        context = {"patient_profile": data["patient_profile"]}
+        context.update({domain: data[domain] for domain in selected_domains})
+        return json.dumps(context, default=str, ensure_ascii=False)
+
     def answer_query(self, message: str, db: Session) -> dict:
         """
         Processes a conversation query using Google Gemini grounded in the patient's
@@ -437,6 +507,7 @@ class CompanionService:
         kb = self.build_linked_knowledge_tags(db)
         patient_name = kb["patient_name"]
         xml_context = kb["xml_context"]
+        database_context = self.build_database_context(db, message)
         p_data = kb["profile_data"]
 
         schedule_analysis = analyze_schedule_query(message, db)
@@ -460,6 +531,9 @@ Your purpose is to provide gentle emotional reassurance, help recall loved ones,
 ALL PATIENT DATA IS STRUCTURED BELOW AS INTERLINKED SEMANTIC KNOWLEDGE TAGS:
 {xml_context}
 
+QUESTION-RELEVANT PATIENT DATABASE DETAILS (JSON; the linked tags above contain a compact overview of every domain):
+{database_context}
+
 {schedule_xml}
 
 {med_safety_prompt}
@@ -480,8 +554,10 @@ THERAPEUTIC INTERACTION PRINCIPLES:
    - If records are empty: Gently reassure them that they are in a safe place, note that their home/profile details have not been registered in Memento yet, and offer a calming presence.
 3. Medications: Adhere strictly to the MEDICATION SAFETY POLICY above at all times. If no medications exist in records, state clearly that no medications have been added yet.
 4. Locations & Journey: When asked about where they are, refer only to recorded safe zones or recent stops. If no location records exist, state that no location information is currently recorded.
+   - Use stored coordinates as grounding data when relevant, but do not present raw latitude/longitude unless the user explicitly asks. Do not claim an address or identify a place from coordinates alone.
 5. Family & Care Circle: Refer only to family members present in the knowledge tags above. If none exist, state that no family members have been added yet.
 6. Memories: Evoke memories only from the records in the memory vault.
+   - Answer naturally across personal history, people, places, memories, schedules, routines, medication records, and mood check-ins whenever the relevant facts are present. Combine related records when useful, and say plainly when the database does not contain enough information.
 7. Validation Therapy: Validate emotions gently. Never quiz memory.
 8. Output Requirements:
    - `reply`: 2 to 4 comforting, grounded sentences.

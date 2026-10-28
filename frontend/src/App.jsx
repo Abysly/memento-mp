@@ -114,7 +114,6 @@ function App() {
   }, []);
 
   const loadAllData = async () => {
-    setIsLoading(true);
     try {
       const [oriData, memData, pplData] = await Promise.all([
         getOrientation(),
@@ -375,6 +374,7 @@ function App() {
       return;
     }
     setMode('patient');
+    loadAllData();
   };
 
   const handleRequestCaregiverAccess = (callback = null) => {
@@ -388,7 +388,7 @@ function App() {
 
   return (
     <div
-      className="w-full h-full h-screen h-[100dvh] min-h-screen m-0 p-0 rounded-none bg-[#F7F7F5] text-[#37384F] overflow-hidden flex flex-col lg:flex-row relative transition-all duration-200"
+      className="w-full h-[100dvh] min-h-0 m-0 p-0 rounded-none bg-[#F7F7F5] text-[#37384F] overflow-hidden flex flex-col lg:flex-row relative transition-all duration-200"
     >
       {/* Area 1: Narrow, full-height sage-green navigation sidebar on the left */}
       <div className="hidden lg:block relative z-40 h-full w-20 md:w-[84px] shrink-0">
@@ -396,7 +396,13 @@ function App() {
             activeTab={activeTab}
             setActiveTab={setActiveTab}
             mode={mode}
-            setMode={setMode}
+            setMode={(nextMode) => {
+              if (nextMode === 'patient' && mode === 'caregiver') {
+                handleSwitchToPatientView();
+              } else {
+                setMode(nextMode);
+              }
+            }}
             onRequestCaregiverAccess={handleRequestCaregiverAccess}
             onOpenAddModal={mode === 'caregiver' ? () => setIsAddModalOpen(true) : null}
             onOpenProfileSettings={() => setIsProfileSettingsOpen(true)}
@@ -410,7 +416,7 @@ function App() {
         </div>
 
         {/* Mobile Header (Screens < lg) */}
-        <div className="lg:hidden bg-[#89BE88] text-white px-4 py-3 flex items-center justify-between shrink-0 select-none">
+        <div className="relative z-[60] lg:hidden bg-[#89BE88] text-white px-4 py-3 flex items-center justify-between shrink-0 select-none">
           <div className="flex items-center gap-2.5">
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -462,13 +468,20 @@ function App() {
 
         {/* Mobile Navigation Drawer Dropdown */}
         {isMobileMenuOpen && (
-          <div className="lg:hidden bg-[#89BE88] px-4 py-3 border-t border-white/20 space-y-1.5 z-50">
+          <>
+            <button
+              type="button"
+              aria-label="Close navigation menu"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="fixed inset-0 z-40 bg-[#37384F]/30 lg:hidden"
+            />
+            <div className="fixed top-[52px] left-0 right-0 z-50 max-h-[calc(100dvh_-_3.25rem_-_env(safe-area-inset-bottom))] overflow-y-auto overscroll-y-contain bg-[#89BE88] px-4 pt-3 pb-[calc(0.75rem_+_env(safe-area-inset-bottom))] border-t border-white/20 space-y-1.5 shadow-xl lg:hidden">
             <button
               onClick={() => {
                 setActiveTab('today');
                 setIsMobileMenuOpen(false);
               }}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+              className={`w-full min-h-11 text-left px-3 py-3 rounded-xl text-xs font-bold transition ${
                 activeTab === 'today' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
               }`}
             >
@@ -479,7 +492,7 @@ function App() {
                 setActiveTab('calendar');
                 setIsMobileMenuOpen(false);
               }}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+              className={`w-full min-h-11 text-left px-3 py-3 rounded-xl text-xs font-bold transition ${
                 activeTab === 'calendar' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
               }`}
             >
@@ -490,7 +503,7 @@ function App() {
                 setActiveTab('memories');
                 setIsMobileMenuOpen(false);
               }}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+              className={`w-full min-h-11 text-left px-3 py-3 rounded-xl text-xs font-bold transition ${
                 activeTab === 'memories' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
               }`}
             >
@@ -501,7 +514,7 @@ function App() {
                 setActiveTab('people');
                 setIsMobileMenuOpen(false);
               }}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+              className={`w-full min-h-11 text-left px-3 py-3 rounded-xl text-xs font-bold transition ${
                 activeTab === 'people' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
               }`}
             >
@@ -512,7 +525,7 @@ function App() {
                 setActiveTab('photos');
                 setIsMobileMenuOpen(false);
               }}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+              className={`w-full min-h-11 text-left px-3 py-3 rounded-xl text-xs font-bold transition ${
                 activeTab === 'photos' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
               }`}
             >
@@ -523,7 +536,7 @@ function App() {
                 setActiveTab('journey');
                 setIsMobileMenuOpen(false);
               }}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+              className={`w-full min-h-11 text-left px-3 py-3 rounded-xl text-xs font-bold transition ${
                 activeTab === 'journey' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
               }`}
             >
@@ -534,7 +547,7 @@ function App() {
                 setActiveTab('scanner');
                 setIsMobileMenuOpen(false);
               }}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+              className={`w-full min-h-11 text-left px-3 py-3 rounded-xl text-xs font-bold transition ${
                 activeTab === 'scanner' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
               }`}
             >
@@ -545,7 +558,7 @@ function App() {
                 setActiveTab('companion');
                 setIsMobileMenuOpen(false);
               }}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+              className={`w-full min-h-11 text-left px-3 py-3 rounded-xl text-xs font-bold transition ${
                 activeTab === 'companion' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
               }`}
             >
@@ -556,7 +569,7 @@ function App() {
                 setActiveTab('games');
                 setIsMobileMenuOpen(false);
               }}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition ${
+              className={`w-full min-h-11 text-left px-3 py-3 rounded-xl text-xs font-bold transition ${
                 activeTab === 'games' || activeTab === 'quiz' ? 'bg-white text-[#4A7B49]' : 'text-white hover:bg-white/10'
               }`}
             >
@@ -571,7 +584,7 @@ function App() {
                   handleSwitchToPatientView();
                 }
               }}
-              className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold bg-[#37384F] text-white mt-2 flex items-center justify-between"
+              className="w-full min-h-11 text-left px-3 py-3 rounded-xl text-xs font-bold bg-[#37384F] text-white mt-2 flex items-center justify-between"
             >
               <span>{mode === 'patient' ? 'Caregiver Portal' : 'Switch to Patient View'}</span>
               {mode === 'patient' ? (
@@ -586,18 +599,19 @@ function App() {
                 setIsMobileMenuOpen(false);
                 handleLeaveMemento();
               }}
-              className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold bg-white/20 hover:bg-white/30 text-white flex items-center justify-between mt-1"
+              className="w-full min-h-11 text-left px-3 py-3 rounded-xl text-xs font-bold bg-white/20 hover:bg-white/30 text-white flex items-center justify-between mt-1"
             >
               <span>Leave Memento</span>
               <LogOut className="w-3.5 h-3.5" />
             </button>
-          </div>
+            </div>
+          </>
         )}
 
         {/* Area 2: Larger, light neutral main workspace in the centre (#F7F7F5) */}
-        <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#F7F7F5]">
+        <div className="min-w-0 min-h-0 flex-1 flex flex-col h-full overflow-hidden bg-[#F7F7F5]">
           {/* Top Utility Header Bar */}
-          <header className="px-5 sm:px-8 pt-5 pb-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <header className="min-w-0 px-3 sm:px-5 lg:px-8 pt-4 sm:pt-5 pb-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
             {/* App Brand Identity & Search */}
             <div className="flex items-center gap-3.5 flex-1 max-w-lg">
               <div className="hidden sm:flex items-center gap-2.5 shrink-0 select-none">
@@ -618,7 +632,9 @@ function App() {
               <div className="relative flex-1">
                 <div className="flex items-center bg-[#EDEDED] hover:bg-white focus-within:bg-white border border-transparent focus-within:border-[#89BE88]/50 rounded-2xl px-3.5 py-2 transition-all">
                   <input
-                    type="text"
+                    type="search"
+                    name="memento-global-search"
+                    autoComplete="off"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search memories, loved ones, routines..."
@@ -719,7 +735,7 @@ function App() {
           </header>
 
           {/* Page Title & Date Row (Matching reference screenshot) */}
-          <div className="px-5 sm:px-8 py-2 flex items-center justify-between shrink-0">
+          <div className="px-3 sm:px-5 lg:px-8 py-2 flex items-center justify-between shrink-0">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#37384F] tracking-tight">
               {getPageTitle()}
             </h1>
@@ -730,7 +746,7 @@ function App() {
           </div>
 
           {/* Main Content Area (Scrollable viewport) */}
-          <main className="flex-1 overflow-y-auto px-5 sm:px-8 py-4 custom-scrollbar">
+          <main className="min-w-0 min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 sm:px-5 lg:px-8 pt-3 pb-[calc(4rem+env(safe-area-inset-bottom))] sm:py-4 sm:pb-8 custom-scrollbar scroll-pb-[calc(4rem+env(safe-area-inset-bottom))]">
             {isLoading ? (
               <div className="flex flex-col items-center justify-center py-24 space-y-4">
                 <div className="w-12 h-12 rounded-full border-4 border-[#89BE88] border-t-transparent animate-spin" />
@@ -755,7 +771,7 @@ function App() {
                 medicationHistoryRequest={caregiverMedicationHistoryRequest}
                 onOpenLocation={(latitude, longitude) => {
                   setMapFocusCoordinates([Number(latitude), Number(longitude)]);
-                  setMode('patient');
+                  handleSwitchToPatientView();
                   setActiveTab('journey');
                 }}
               />
@@ -818,6 +834,7 @@ function App() {
                     setSearchQuery={setSearchQuery}
                     onOpenAddModal={enabledFeatures.addMemory !== false ? () => setIsAddModalOpen(true) : null}
                     canPatientEditMemories={enabledFeatures.addMemory !== false}
+                    canPatientDeleteMemories={enabledFeatures.deleteMemories === true}
                     onMemoryUpdated={loadAllData}
                     voiceEnabled={voiceEnabled}
                   />
@@ -832,6 +849,7 @@ function App() {
                     onFilterMemoriesByPerson={handleFilterMemoriesByPerson}
                     onDataChanged={loadAllData}
                     canPatientAddLovedOnes={enabledFeatures.addLovedOnes !== false}
+                    canPatientDeleteLovedOnes={enabledFeatures.deleteLovedOnes === true}
                   />
                 )}
 

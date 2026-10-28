@@ -49,6 +49,41 @@ function FaceBoxOverlay({ photo }) {
   });
 }
 
+function PhotoImage({ src, alt = '', className = '', fallbackClassName = '', loading }) {
+  const [failed, setFailed] = useState(!src);
+
+  useEffect(() => {
+    setFailed(!src);
+  }, [src]);
+
+  if (!src || failed) {
+    return (
+      <div
+        role={alt ? 'img' : 'presentation'}
+        aria-label={alt ? `${alt}: image unavailable` : undefined}
+        className={`${className} flex flex-col items-center justify-center gap-1 bg-[#F7F7F5] text-[#9AA5B5] ${fallbackClassName}`}
+      >
+        <ImageIcon className="h-7 w-7 text-[#89BE88]" aria-hidden="true" />
+        <span className="px-2 text-center text-[10px] font-semibold">Photo unavailable</span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading={loading}
+      className={className}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+function getPhotoUrl(photo) {
+  return photo?.url ? formatImageUrl(photo.url) : '';
+}
+
 function PhotoFeatureCard({ title, icon: Icon, photos, selected, onClick }) {
   const [photoIndex, setPhotoIndex] = useState(0);
   useEffect(() => {
@@ -62,7 +97,7 @@ function PhotoFeatureCard({ title, icon: Icon, photos, selected, onClick }) {
   const photo = photos[photoIndex];
 
   return <button type="button" onClick={onClick} aria-pressed={selected} className={`group relative aspect-square w-full overflow-hidden rounded-2xl border bg-[#89BE88]/10 text-left shadow-sm transition focus:outline-none focus:ring-2 focus:ring-[#89BE88] ${selected ? 'border-[#89BE88] ring-2 ring-[#89BE88]/30' : 'border-[#EAEAEC] hover:shadow-md'}`}>
-    {photo ? <img key={photo.id} src={formatImageUrl(photo.url)} alt="" className="photo-feature-fade absolute inset-0 h-full w-full object-cover" /> : <div className="absolute inset-0 flex items-center justify-center"><Icon className="h-10 w-10 text-[#89BE88]" /></div>}
+    {photo ? <PhotoImage key={photo.id} src={getPhotoUrl(photo)} alt={photo.title} className="photo-feature-fade absolute inset-0 h-full w-full object-cover" /> : <div className="absolute inset-0 flex items-center justify-center"><Icon className="h-10 w-10 text-[#89BE88]" /></div>}
     <span className="absolute inset-0 bg-gradient-to-t from-[#37384F]/75 via-[#37384F]/10 to-transparent" />
     <span className="absolute bottom-3 left-3 right-3 flex items-center gap-2 text-base font-extrabold text-white drop-shadow sm:text-lg"><Icon className="h-5 w-5" />{title}</span>
     {photos.length > 0 && <span className="absolute right-3 top-3 rounded-full bg-black/45 px-2 py-1 text-[10px] font-bold text-white">{photos.length}</span>}
@@ -259,7 +294,7 @@ export default function PhotoLibrary() {
                   className={`absolute h-[125px] w-[20%] max-w-[230px] rounded-xl transition-[left,transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] sm:h-[145px] ${isCentered ? 'z-10 opacity-100' : 'z-0 opacity-65 hover:opacity-90'}`}
                   aria-label={`Open photo: ${photo.title}`}
                 >
-                  <img src={formatImageUrl(photo.url)} alt={photo.title} className={`h-full w-full rounded-xl border object-cover shadow-sm ${isCentered ? 'border-[#89BE88] ring-2 ring-[#89BE88]/35' : 'border-[#EAEAEC]'}`} />
+                  <PhotoImage src={getPhotoUrl(photo)} alt={photo.title} className={`h-full w-full rounded-xl border object-cover shadow-sm ${isCentered ? 'border-[#89BE88] ring-2 ring-[#89BE88]/35' : 'border-[#EAEAEC]'}`} />
                   {isCentered && <span className="absolute inset-x-1 bottom-1 truncate rounded-b-lg bg-gradient-to-t from-black/70 to-transparent px-2 pb-1 pt-4 text-left text-[10px] font-bold text-white">{photo.title}</span>}
                 </button>;
               })}
@@ -292,7 +327,7 @@ export default function PhotoLibrary() {
           const selected = activeFilter === id;
           return <button key={id} type="button" onClick={() => setActiveFilter(id)} className={`group overflow-hidden rounded-xl border text-left transition ${selected ? 'border-[#89BE88] ring-2 ring-[#89BE88]/25' : 'border-[#EAEAEC] hover:border-[#89BE88]/60'}`} aria-pressed={selected}>
             <div className="relative h-14 bg-[#89BE88]/10 sm:h-16">
-              {cover ? <img src={formatImageUrl(cover.url)} alt="" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" /> : <div className="flex h-full items-center justify-center"><Icon className="h-5 w-5 text-[#89BE88]" /></div>}
+              {cover ? <PhotoImage src={getPhotoUrl(cover)} alt={cover.title} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" /> : <div className="flex h-full items-center justify-center"><Icon className="h-5 w-5 text-[#89BE88]" /></div>}
               <span className="absolute inset-0 bg-gradient-to-t from-[#37384F]/55 to-transparent" />
               <span className="absolute bottom-1.5 left-2 right-2 truncate text-[11px] font-bold text-white">{label}</span>
             </div>
@@ -313,7 +348,7 @@ export default function PhotoLibrary() {
                 const hasBoxes = activeFilter === 'face_scan' && photo.source === 'face_scan' && photo.image_width && photo.image_height;
                 return <div key={photo.id} style={hasBoxes ? { aspectRatio: `${photo.image_width} / ${photo.image_height}` } : undefined} className={`group relative overflow-hidden rounded-xl border border-[#EAEAEC] bg-[#F7F7F5] ${hasBoxes ? 'w-full' : 'aspect-square'}`}>
                   <button type="button" onClick={() => setSelectedPhoto(photo)} className="absolute inset-0 h-full w-full text-left focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#89BE88]">
-                    <img src={formatImageUrl(photo.url)} alt={photo.title} loading="lazy" className={`${hasBoxes ? 'absolute inset-0 h-full w-full' : 'h-full w-full'} object-cover transition duration-300 group-hover:scale-105`} />
+                    <PhotoImage src={getPhotoUrl(photo)} alt={photo.title} loading="lazy" className={`${hasBoxes ? 'absolute inset-0 h-full w-full' : 'h-full w-full'} object-cover transition duration-300 group-hover:scale-105`} />
                     {hasBoxes && <FaceBoxOverlay photo={photo} />}
                     <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/65 to-transparent px-3 pb-2 pt-8 text-left text-[11px] font-semibold text-white">{photo.title}</span>
                     {photo.is_birthday && <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2 py-1 text-[10px] font-bold text-[#4A7B49]">Birthday</span>}
@@ -336,7 +371,7 @@ export default function PhotoLibrary() {
         <div className="relative max-h-full max-w-5xl">
           <button type="button" onClick={() => setSelectedPhoto(null)} aria-label="Close photo" className="absolute -right-2 -top-12 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"><X className="h-5 w-5" /></button>
           <div className="relative inline-block max-w-full overflow-hidden rounded-xl">
-            <img src={formatImageUrl(selectedPhoto.url)} alt={selectedPhoto.title} className="block max-h-[82vh] max-w-full object-contain" />
+            <PhotoImage src={getPhotoUrl(selectedPhoto)} alt={selectedPhoto.title} className="block max-h-[82vh] max-w-full object-contain" fallbackClassName="min-h-48 min-w-48" />
             {selectedPhoto.source === 'face_scan' && <FaceBoxOverlay photo={selectedPhoto} />}
           </div>
           <div className="mt-2 flex items-center justify-between gap-4 text-sm text-white"><span className="truncate font-semibold">{selectedPhoto.title}</span><span className="shrink-0 text-white/70">{selectedPhoto.date || selectedPhoto.album}</span></div>

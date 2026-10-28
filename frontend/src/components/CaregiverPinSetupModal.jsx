@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { KeyRound, X, AlertCircle } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { KeyRound, X, AlertCircle, Loader2 } from 'lucide-react';
 import { setupCaregiverPin } from '../services/api';
 import PinCodeInput from './PinCodeInput';
 
@@ -8,6 +8,7 @@ export default function CaregiverPinSetupModal({ isOpen, onClose, onSaved }) {
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const submitLock = useRef(false);
 
   const handleClose = () => {
     setPin('');
@@ -18,10 +19,12 @@ export default function CaregiverPinSetupModal({ isOpen, onClose, onSaved }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitLock.current) return;
     setError('');
     if (pin.length !== 4) return setError('Choose a 4-digit PIN.');
     if (pin !== confirmation) return setError('The PINs do not match.');
 
+    submitLock.current = true;
     setSaving(true);
     try {
       await setupCaregiverPin(pin);
@@ -30,6 +33,7 @@ export default function CaregiverPinSetupModal({ isOpen, onClose, onSaved }) {
     } catch (err) {
       setError(err?.response?.data?.detail || 'Could not save the caregiver PIN.');
     } finally {
+      submitLock.current = false;
       setSaving(false);
     }
   };
@@ -55,8 +59,8 @@ export default function CaregiverPinSetupModal({ isOpen, onClose, onSaved }) {
             <PinCodeInput label="Confirm PIN" value={confirmation} onChange={setConfirmation} autoComplete="new-password" />
           </div>
           {error && <p className="text-xs font-semibold text-rose-700 flex items-center gap-1.5"><AlertCircle className="w-4 h-4" />{error}</p>}
-          <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-[#89BE88] hover:bg-[#7BAF7A] disabled:opacity-50 text-white font-bold text-sm">
-            {saving ? 'Saving…' : 'Save PIN'}
+          <button type="submit" disabled={saving} className="inline-flex w-full items-center justify-center gap-2 py-2.5 rounded-xl bg-[#89BE88] hover:bg-[#7BAF7A] disabled:opacity-50 text-white font-bold text-sm">
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}{saving ? 'Saving…' : 'Save PIN'}
           </button>
         </form>
       </div>

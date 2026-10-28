@@ -18,6 +18,7 @@ from app.models.calendar import CalendarEvent, RoutineException, ScheduleReminde
 from app.models.location import Location, Geofence
 from app.models.quiz import QuizSession, QuizQuestion
 from app.models.mood_checkin import MoodCheckIn
+from app.models.photo import PhotoUpload
 from app.schemas.orientation import (
     OrientationResponse,
     RoutineUpdate,
@@ -180,6 +181,7 @@ def create_profile(profile_in: PatientProfileCreate, db: Session = Depends(get_d
         raise HTTPException(status_code=422, detail="Caregiver PIN must contain exactly 4 digits")
 
     # Clear any previous profiles to enforce single patient paradigm
+    db.query(PhotoUpload).delete()
     db.query(PatientProfile).delete()
     db.commit()
 
@@ -384,6 +386,7 @@ def reset_patient_data(req: Optional[ResetDataRequest] = None, db: Session = Dep
     db.query(QuizQuestion).delete()
     db.query(QuizSession).delete()
     db.query(MoodCheckIn).delete()
+    db.query(PhotoUpload).delete()
 
     # 2. Completely delete all patient profiles (No Eleanor Vance or placeholder profile)
     db.query(PatientProfile).delete()

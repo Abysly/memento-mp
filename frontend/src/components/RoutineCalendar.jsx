@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import CoordinatePicker from './CoordinatePicker';
 import {
   Calendar as CalendarIcon,
@@ -29,6 +29,7 @@ import {
   CalendarDays,
   List,
   Layers,
+  Loader2,
 } from 'lucide-react';
 import {
   getCalendarRoutines,
@@ -119,7 +120,9 @@ export default function RoutineCalendar({
     const parsed = new Date(`${focusDate}T12:00:00`);
     if (!Number.isNaN(parsed.getTime())) { setCurrentDate(parsed); setSelectedDateStr(focusDate); setActiveView('day'); }
   }, [focusDate]);
-  const [activeView, setActiveView] = useState('month'); // 'month', 'week', 'day', 'agenda', 'routines'
+  const [activeView, setActiveView] = useState(() => (
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches ? 'day' : 'month'
+  )); // 'month', 'week', 'day', 'agenda', 'routines'
 
   // Data states
   const [routines, setRoutines] = useState([]);
@@ -746,7 +749,7 @@ export default function RoutineCalendar({
       {activeView === 'month' && (
         <div className="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/80 shadow-sm space-y-3">
           {/* Day of Week Header */}
-          <div className="grid grid-cols-7 gap-2 text-center text-xs font-bold text-slate-500 uppercase tracking-wider py-2 border-b border-slate-100">
+          <div className="grid grid-cols-7 gap-0.5 sm:gap-2 text-center text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider py-2 border-b border-slate-100">
             <span className="text-rose-500">Sun</span>
             <span>Mon</span>
             <span>Tue</span>
@@ -757,7 +760,7 @@ export default function RoutineCalendar({
           </div>
 
           {/* 6x7 Month Grid */}
-          <div className="grid grid-cols-7 gap-2">
+          <div className="grid grid-cols-7 gap-0.5 sm:gap-2">
             {monthCalendarDays.map((dayItem, idx) => {
               const isToday = dayItem.dateStr === todayIso;
               const isSelected = dayItem.dateStr === selectedDateStr;
@@ -772,12 +775,13 @@ export default function RoutineCalendar({
                   key={idx}
                   onClick={() => {
                     setSelectedDateStr(dayItem.dateStr);
+                    if (window.matchMedia('(max-width: 639px)').matches) setActiveView('day');
                   }}
                   onDoubleClick={() => {
                     setSelectedDateStr(dayItem.dateStr);
                     setActiveView('day');
                   }}
-                  className={`min-h-[90px] sm:min-h-[110px] p-2 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between ${
+                  className={`min-h-[54px] sm:min-h-[110px] p-1 sm:p-2 rounded-lg sm:rounded-2xl border transition-all cursor-pointer flex flex-col justify-between ${
                     isSelected
                       ? 'ring-2 ring-amber-500 bg-amber-50/40 border-amber-300'
                       : isToday
@@ -790,7 +794,7 @@ export default function RoutineCalendar({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1">
                       <span
-                        className={`text-xs sm:text-sm font-bold w-6 h-6 flex items-center justify-center rounded-full ${
+                        className={`text-[10px] sm:text-sm font-bold w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center rounded-full ${
                           isToday
                             ? 'bg-rose-500 text-white font-extrabold shadow-xs'
                             : isSelected
@@ -803,7 +807,7 @@ export default function RoutineCalendar({
                         {dayItem.date.getDate()}
                       </span>
                       {moodOption && (
-                        <span className="text-base leading-none" role="img" aria-label={`Mood check-in: ${moodOption.label}`} title={`Mood check-in: ${moodOption.label}`}>
+                        <span className="text-[10px] sm:text-base leading-none" role="img" aria-label={`Mood check-in: ${moodOption.label}`} title={`Mood check-in: ${moodOption.label}`}>
                           {moodOption.emoji}
                         </span>
                       )}
@@ -812,7 +816,7 @@ export default function RoutineCalendar({
                     {/* Routine indicator for daily schedule */}
                     {dayItem.isCurrentMonth && routines.length > 0 && (
                       <span
-                        className="text-[10px] font-semibold text-amber-700 bg-amber-100/70 px-1.5 py-0.5 rounded-md"
+                        className="text-[8px] sm:text-[10px] font-semibold text-amber-700 bg-amber-100/70 px-0.5 sm:px-1.5 py-0.5 rounded-md"
                         title={`${routines.length} daily routines`}
                       >
                         {routines.length} R
@@ -821,7 +825,7 @@ export default function RoutineCalendar({
                   </div>
 
                   {/* Event Badges list */}
-                  <div className="space-y-1 mt-1 overflow-hidden">
+                  <div className="hidden sm:block space-y-1 mt-1 overflow-hidden">
                     {dayEvs.slice(0, 2).map((ev) => (
                       <div
                         key={ev.id}
@@ -843,9 +847,15 @@ export default function RoutineCalendar({
                     )}
                   </div>
 
+                  {dayEvs.length > 0 && (
+                    <span className="sm:hidden text-[9px] text-center font-semibold text-[#4A7B49]">
+                      {dayEvs.length} {dayEvs.length === 1 ? 'item' : 'items'}
+                    </span>
+                  )}
+
                   {/* Bottom selection hint */}
                   {isSelected && (
-                    <div className="mt-1 flex justify-end">
+                    <div className="mt-1 hidden sm:flex justify-end">
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -1587,7 +1597,7 @@ export default function RoutineCalendar({
 // -------------------------------------------------------------
 function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSaved, mode = 'caregiver' }) {
   const [title, setTitle] = useState(eventItem?.title || '');
-  const [eventDate, setEventDate] = useState(eventItem?.event_date || defaultDate);
+  const [eventDate, setEventDate] = useState(eventItem?.event_date || defaultDate || formatIsoDate(new Date()));
   const [startTime, setStartTime] = useState(eventItem?.start_time || '10:00 AM');
   const [endTime, setEndTime] = useState(eventItem?.end_time || '');
   const [durationMinutes, setDurationMinutes] = useState(eventItem?.duration_minutes || 60);
@@ -1604,10 +1614,12 @@ function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSa
     eventItem?.reminder_minutes_before ?? 15
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLock = useRef(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitLock.current) return;
     if (!title.trim()) {
       setErrorMsg('Please enter a title for this event.');
       return;
@@ -1617,6 +1629,7 @@ function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSa
       return;
     }
 
+    submitLock.current = true;
     setIsSubmitting(true);
     setErrorMsg('');
 
@@ -1652,6 +1665,7 @@ function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSa
       console.error('Error saving event:', err);
       setErrorMsg(err.response?.data?.detail || 'Failed to save event. Check date and time format.');
     } finally {
+      submitLock.current = false;
       setIsSubmitting(false);
     }
   };
@@ -1692,7 +1706,6 @@ function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSa
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Doctor appointment with Dr. Hayes"
               className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 font-medium"
             />
           </div>
@@ -1743,7 +1756,7 @@ function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSa
           </div>
 
           {!isAllDay && (
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                   Start Time
@@ -1752,7 +1765,6 @@ function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSa
                   type="text"
                   value={startTime}
                   onChange={(e) => setStartTime(e.target.value)}
-                  placeholder="e.g. 10:00 AM or 14:30"
                   className="w-full px-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
                 />
               </div>
@@ -1781,10 +1793,19 @@ function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSa
               type="text"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              placeholder="e.g. Memorial Medical Center, Room 304"
               className="w-full px-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
             />
-            <CoordinatePicker latitude={latitude} longitude={longitude} onChange={(lat, lng) => { setLatitude(lat); setLongitude(lng); }} />
+            <CoordinatePicker latitude={latitude} longitude={longitude} onChange={(lat, lng) => {
+              const previousCoordinates = latitude != null && longitude != null
+                ? `${Number(latitude).toFixed(6)}, ${Number(longitude).toFixed(6)}`
+                : '';
+              setLatitude(lat);
+              setLongitude(lng);
+              setLocation((current) => {
+                if (lat == null || lng == null) return current === previousCoordinates ? '' : current;
+                return `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}`;
+              });
+            }} />
           </div>
 
           <div>
@@ -1813,7 +1834,6 @@ function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSa
               rows="2"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="e.g. Remember to bring updated insurance card and reading glasses."
               className="w-full px-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
             />
           </div>
@@ -1870,7 +1890,7 @@ function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSa
               disabled={isSubmitting}
               className="px-6 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm shadow-md transition disabled:opacity-50"
             >
-              {isSubmitting ? 'Saving...' : 'Save Event'}
+              <span className="inline-flex items-center gap-2">{isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}{isSubmitting ? 'Saving...' : 'Save Event'}</span>
             </button>
           </div>
         </form>
@@ -1894,10 +1914,12 @@ function RoutineModal({ isOpen, onClose, routineItem, onSaved, mode = 'caregiver
     routineItem?.reminder_minutes_before ?? 10
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLock = useRef(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitLock.current) return;
     if (!title.trim()) {
       setErrorMsg('Please enter a routine title.');
       return;
@@ -1907,6 +1929,7 @@ function RoutineModal({ isOpen, onClose, routineItem, onSaved, mode = 'caregiver
       return;
     }
 
+    submitLock.current = true;
     setIsSubmitting(true);
     setErrorMsg('');
 
@@ -1934,6 +1957,7 @@ function RoutineModal({ isOpen, onClose, routineItem, onSaved, mode = 'caregiver
       console.error('Error saving routine:', err);
       setErrorMsg(err.response?.data?.detail || 'Failed to save daily routine.');
     } finally {
+      submitLock.current = false;
       setIsSubmitting(false);
     }
   };
@@ -1974,12 +1998,11 @@ function RoutineModal({ isOpen, onClose, routineItem, onSaved, mode = 'caregiver
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Morning Medication, Breakfast, Afternoon Walk"
               className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                 Scheduled Time *
@@ -1989,7 +2012,6 @@ function RoutineModal({ isOpen, onClose, routineItem, onSaved, mode = 'caregiver
                 required
                 value={timeStr}
                 onChange={(e) => setTimeStr(e.target.value)}
-                placeholder="e.g. 08:00 AM or 13:30"
                 className="w-full px-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
               />
             </div>
@@ -2034,7 +2056,6 @@ function RoutineModal({ isOpen, onClose, routineItem, onSaved, mode = 'caregiver
               rows="2"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="e.g. Enjoy a warm cup of herbal tea and toast by the window."
               className="w-full px-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
             />
           </div>
@@ -2089,7 +2110,7 @@ function RoutineModal({ isOpen, onClose, routineItem, onSaved, mode = 'caregiver
               disabled={isSubmitting}
               className="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-md transition disabled:opacity-50"
             >
-              {isSubmitting ? 'Saving...' : 'Save Routine'}
+              <span className="inline-flex items-center gap-2">{isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}{isSubmitting ? 'Saving...' : 'Save Routine'}</span>
             </button>
           </div>
         </form>
@@ -2104,17 +2125,20 @@ function RoutineModal({ isOpen, onClose, routineItem, onSaved, mode = 'caregiver
 function NoteModal({ isOpen, onClose, defaultDate, onSaved, mode = 'caregiver' }) {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [noteDate, setNoteDate] = useState(defaultDate);
+  const [noteDate, setNoteDate] = useState(defaultDate || formatIsoDate(new Date()));
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLock = useRef(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitLock.current) return;
     if (!title.trim() && !content.trim()) {
       setErrorMsg('Please enter a note summary or details.');
       return;
     }
 
+    submitLock.current = true;
     setIsSubmitting(true);
     setErrorMsg('');
 
@@ -2134,6 +2158,7 @@ function NoteModal({ isOpen, onClose, defaultDate, onSaved, mode = 'caregiver' }
       console.error('Error saving note:', err);
       setErrorMsg('Failed to save note.');
     } finally {
+      submitLock.current = false;
       setIsSubmitting(false);
     }
   };
@@ -2165,7 +2190,7 @@ function NoteModal({ isOpen, onClose, defaultDate, onSaved, mode = 'caregiver' }
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-              Date
+              Date *
             </label>
             <input
               type="date"
@@ -2185,7 +2210,6 @@ function NoteModal({ isOpen, onClose, defaultDate, onSaved, mode = 'caregiver' }
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Sarah will bring groceries"
               className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium"
             />
           </div>
@@ -2198,7 +2222,6 @@ function NoteModal({ isOpen, onClose, defaultDate, onSaved, mode = 'caregiver' }
               rows="3"
               value={content}
               onChange={(e) => setContent(e.target.value)}
-              placeholder="e.g. Ask the doctor about the new prescription and bring the previous blood test reports."
               className="w-full px-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
             />
           </div>
@@ -2216,7 +2239,7 @@ function NoteModal({ isOpen, onClose, defaultDate, onSaved, mode = 'caregiver' }
               disabled={isSubmitting}
               className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md transition disabled:opacity-50"
             >
-              {isSubmitting ? 'Saving...' : 'Save Note'}
+              <span className="inline-flex items-center gap-2">{isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}{isSubmitting ? 'Saving...' : 'Save Note'}</span>
             </button>
           </div>
         </form>

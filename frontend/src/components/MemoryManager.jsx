@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Loader2 } from 'lucide-react';
 import { getMemories, createMemory } from '../services/api';
 
 export default function MemoryManager() {
@@ -6,6 +7,8 @@ export default function MemoryManager() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
+  const submitLock = useRef(false);
+  const [feedback, setFeedback] = useState({ type: '', text: '' });
 
   // Fetch memories when component loads
   useEffect(() => {
@@ -23,17 +26,23 @@ export default function MemoryManager() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitLock.current) return;
     if (!title.trim()) return;
 
+    submitLock.current = true;
     setLoading(true);
+    setFeedback({ type: '', text: '' });
     try {
       await createMemory({ title, description });
       setTitle('');
       setDescription('');
-      fetchMemories(); // Refresh list
+      await fetchMemories();
+      setFeedback({ type: 'success', text: 'Memory saved successfully.' });
     } catch (error) {
       console.error('Error creating memory:', error);
+      setFeedback({ type: 'error', text: 'Could not save this memory. Please try again.' });
     } finally {
+      submitLock.current = false;
       setLoading(false);
     }
   };
@@ -67,10 +76,11 @@ export default function MemoryManager() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full bg-[#6FA66D] text-white p-2 rounded-lg hover:bg-[#5F965E] transition"
+          className="inline-flex w-full items-center justify-center gap-2 bg-[#6FA66D] text-white p-2 rounded-lg hover:bg-[#5F965E] transition disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {loading ? 'Saving...' : 'Add Memory'}
+          {loading && <Loader2 className="h-4 w-4 animate-spin" />}{loading ? 'Saving...' : 'Add Memory'}
         </button>
+        {feedback.text && <p role={feedback.type === 'error' ? 'alert' : 'status'} className={`text-sm font-semibold ${feedback.type === 'error' ? 'text-rose-700' : 'text-emerald-700'}`}>{feedback.text}</p>}
       </form>
 
       {/* List of displayed memories */}

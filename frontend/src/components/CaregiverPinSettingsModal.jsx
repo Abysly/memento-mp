@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { KeyRound, X, CheckCircle2, AlertCircle } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { KeyRound, X, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { changeCaregiverPin, verifyCaregiverPin } from '../services/api';
 import PinCodeInput from './PinCodeInput';
 
@@ -10,6 +10,7 @@ export default function CaregiverPinSettingsModal({ isOpen, onClose }) {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const submitLock = useRef(false);
   const [step, setStep] = useState(1);
 
   const close = () => {
@@ -23,8 +24,10 @@ export default function CaregiverPinSettingsModal({ isOpen, onClose }) {
   };
 
   const handleVerifyCurrentPin = async () => {
+    if (submitLock.current) return;
     setError('');
     if (currentPin.length !== 4) return setError('Enter your current 4-digit PIN.');
+    submitLock.current = true;
     setSaving(true);
     try {
       const result = await verifyCaregiverPin(currentPin);
@@ -33,16 +36,19 @@ export default function CaregiverPinSettingsModal({ isOpen, onClose }) {
     } catch (err) {
       setError(err?.response?.data?.detail || 'Could not verify the current PIN.');
     } finally {
+      submitLock.current = false;
       setSaving(false);
     }
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitLock.current) return;
     setError('');
     if (newPin.length !== 4) return setError('Choose a new 4-digit PIN.');
     if (newPin !== confirmPin) return setError('The new PINs do not match.');
 
+    submitLock.current = true;
     setSaving(true);
     try {
       await changeCaregiverPin(currentPin, newPin);
@@ -50,6 +56,7 @@ export default function CaregiverPinSettingsModal({ isOpen, onClose }) {
     } catch (err) {
       setError(err?.response?.data?.detail || 'Could not change the caregiver PIN.');
     } finally {
+      submitLock.current = false;
       setSaving(false);
     }
   };
@@ -84,7 +91,7 @@ export default function CaregiverPinSettingsModal({ isOpen, onClose }) {
                 <PinCodeInput label="Current PIN" value={currentPin} onChange={setCurrentPin} autoComplete="current-password" />
                 {error && <p className="text-xs font-semibold text-rose-700 flex items-center gap-1.5"><AlertCircle className="w-4 h-4" />{error}</p>}
                 <button type="button" onClick={handleVerifyCurrentPin} disabled={saving} className="w-full py-2.5 rounded-xl bg-[#89BE88] hover:bg-[#7BAF7A] disabled:opacity-50 text-white font-bold text-sm">
-                  {saving ? 'Checking…' : 'Next'}
+                  {saving ? <><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Checking…</> : 'Next'}
                 </button>
               </>
             ) : (
@@ -96,8 +103,8 @@ export default function CaregiverPinSettingsModal({ isOpen, onClose }) {
                 {error && <p className="text-xs font-semibold text-rose-700 flex items-center gap-1.5"><AlertCircle className="w-4 h-4" />{error}</p>}
                 <div className="flex gap-3">
                   <button type="button" onClick={() => { setStep(1); setError(''); }} className="flex-1 py-2.5 rounded-xl border border-[#EAEAEC] bg-[#F7F7F5] hover:bg-white text-[#37384F] font-bold text-sm">Back</button>
-                  <button type="submit" disabled={saving} className="flex-1 py-2.5 rounded-xl bg-[#89BE88] hover:bg-[#7BAF7A] disabled:opacity-50 text-white font-bold text-sm">
-                    {saving ? 'Saving…' : 'Save New PIN'}
+        <button type="submit" disabled={saving} className="flex flex-1 items-center justify-center gap-2 py-2.5 rounded-xl bg-[#89BE88] hover:bg-[#7BAF7A] disabled:opacity-50 text-white font-bold text-sm">
+                    {saving ? <><Loader2 className="h-4 w-4 animate-spin" />Saving…</> : 'Save New PIN'}
                   </button>
                 </div>
               </form>
