@@ -122,14 +122,6 @@ export default function Sidebar({
               <Images className="w-5 h-5" />
               <SidebarLabel expanded={isExpanded} suppressHover={isCollapsing}>Photos</SidebarLabel>
             </button>
-            <button
-              onClick={() => setMode('patient')}
-              className={`rounded-xl text-white/80 hover:text-white hover:bg-white/15 transition-all relative group flex items-center ${isExpanded ? 'w-full justify-start p-2.5' : 'p-2.5'}`}
-              title="Switch to Patient View"
-            >
-              <UserCheck className="w-5 h-5" />
-              <SidebarLabel expanded={isExpanded} suppressHover={isCollapsing}>Switch to Patient View</SidebarLabel>
-            </button>
           </div>
         ) : (
           /* Patient View Navigation Items */

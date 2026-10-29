@@ -251,6 +251,7 @@ class QuizEligibilityService:
                 description="A gentle journey across familiar faces, favorite moments, and loved places.",
                 is_eligible=total_eligible > 0,
                 available_count=total_eligible,
+                content_count=people_count + memory_count + place_count,
                 supported_formats=list(set(people_formats + memory_formats + place_formats)),
             ),
             QuizCategoryAvailability(
@@ -259,6 +260,7 @@ class QuizEligibilityService:
                 description="Recall family members, friends, and trusted care circle companions.",
                 is_eligible=people_eligible_count > 0,
                 available_count=people_eligible_count,
+                content_count=people_count,
                 supported_formats=people_formats,
             ),
             QuizCategoryAvailability(
@@ -267,6 +269,7 @@ class QuizEligibilityService:
                 description="Reminisce about celebrated life events, travels, and family occasions.",
                 is_eligible=memories_eligible_count > 0,
                 available_count=memories_eligible_count,
+                content_count=memory_count,
                 supported_formats=memory_formats,
             ),
             QuizCategoryAvailability(
@@ -275,6 +278,7 @@ class QuizEligibilityService:
                 description="Explore familiar hometown places, family gardens, and comforting rooms.",
                 is_eligible=place_count > 0,
                 available_count=place_count,
+                content_count=place_count,
                 supported_formats=place_formats,
             ),
         ]

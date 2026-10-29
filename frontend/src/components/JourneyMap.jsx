@@ -138,6 +138,8 @@ function MapAutoBounds({ bounds, center, target, onTargetApplied }) {
         onTargetApplied?.();
       } else if (bounds && bounds.length > 1) {
         map.fitBounds(bounds, { padding: [50, 50], maxZoom: 16 });
+      } else if (bounds && bounds.length === 1) {
+        map.setView(bounds[0], 16, { animate: false });
       } else if (center && !hasNavigatedToTarget.current) {
         map.setView(center, 15);
       }
@@ -563,8 +565,11 @@ export default function JourneyMap({ orientation, voiceEnabled = true, onOpenMar
     if (isGuidingHome && returnRoute?.polyline) {
       return returnRoute.polyline;
     }
+    if (savedMarkers.length > 0) {
+      return [homeCenter, ...savedMarkers.map((marker) => [Number(marker.latitude), Number(marker.longitude)])];
+    }
     return null;
-  }, [isGuidingHome, returnRoute]);
+  }, [isGuidingHome, returnRoute, savedMarkers, homeCenter]);
 
   return (
     <div className="space-y-6 animate-fade-in max-w-7xl mx-auto select-none">
@@ -871,7 +876,7 @@ export default function JourneyMap({ orientation, voiceEnabled = true, onOpenMar
 
       <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-end gap-3">
         <form onSubmit={searchMapPlace} className="flex w-full min-w-0 flex-col gap-2 sm:flex-1 sm:flex-row">
-          <label className="min-w-0 flex-1"><span className="mb-1 block text-xs font-semibold text-slate-600">Search places</span><input value={mapSearch} onChange={(e) => setMapSearch(e.target.value)} placeholder="Search a town, address, or landmark" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label>
+          <label className="min-w-0 flex-1"><span className="mb-1 block text-xs font-semibold text-slate-600">Search places</span><input type="search" name="map-place-search" autoComplete="new-password" value={mapSearch} onChange={(e) => setMapSearch(e.target.value)} placeholder="Search a town, address, or landmark" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label>
           <button className="min-h-11 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white sm:self-end">Search</button>
         </form>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-end">

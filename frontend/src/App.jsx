@@ -377,6 +377,11 @@ function App() {
     loadAllData();
   };
 
+  const handleEnterCaregiverView = () => {
+    setSearchQuery('');
+    setMode('caregiver');
+  };
+
   const handleRequestCaregiverAccess = (callback = null) => {
     if (mode === 'caregiver') {
       if (typeof callback === 'function') callback();
@@ -399,6 +404,8 @@ function App() {
             setMode={(nextMode) => {
               if (nextMode === 'patient' && mode === 'caregiver') {
                 handleSwitchToPatientView();
+              } else if (nextMode === 'caregiver') {
+                handleEnterCaregiverView();
               } else {
                 setMode(nextMode);
               }
@@ -634,7 +641,10 @@ function App() {
                   <input
                     type="search"
                     name="memento-global-search"
-                    autoComplete="off"
+                    autoComplete="new-password"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search memories, loved ones, routines..."
@@ -919,7 +929,7 @@ function App() {
                 <button
                   type="button"
                   onClick={() => {
-                    setMode('caregiver');
+                    handleEnterCaregiverView();
                     setActiveTab('today');
                     setCaregiverMedicationHistoryRequest((request) => request + 1);
                   }}
@@ -1013,7 +1023,7 @@ function App() {
           setPinCallback(null);
         }}
         onSuccess={() => {
-          setMode('caregiver');
+          handleEnterCaregiverView();
           if (pinCallback) {
             pinCallback();
           }

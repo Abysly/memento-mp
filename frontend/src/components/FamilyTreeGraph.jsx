@@ -279,10 +279,6 @@ function generateTreeFromPeople(peopleList, handleSelectPerson, patientName = 'Y
       type: 'smoothstep',
       animated: true,
       style: { stroke: isCare ? '#0d9488' : '#f43f5e', strokeWidth: 3, strokeDasharray: isCare ? '5 5' : undefined },
-      label: (p.relationship || '').replace('Your ', ''),
-      labelStyle: { fill: '#334155', fontWeight: 700, fontSize: 11 },
-      labelBgStyle: { fill: '#ffffff', fillOpacity: 0.95, rx: 8, ry: 8 },
-      labelBgPadding: [6, 3],
       markerEnd: { type: MarkerType.ArrowClosed, color: isCare ? '#0d9488' : '#f43f5e', width: 16, height: 16 },
     });
   });
@@ -309,10 +305,6 @@ function generateTreeFromPeople(peopleList, handleSelectPerson, patientName = 'Y
       type: 'smoothstep',
       animated: true,
       style: { stroke: '#10b981', strokeWidth: 3 },
-      label: (p.relationship || '').replace('Your ', ''),
-      labelStyle: { fill: '#334155', fontWeight: 700, fontSize: 11 },
-      labelBgStyle: { fill: '#ffffff', fillOpacity: 0.95, rx: 8, ry: 8 },
-      labelBgPadding: [6, 3],
       markerEnd: { type: MarkerType.ArrowClosed, color: '#10b981', width: 16, height: 16 },
     });
   });
@@ -412,19 +404,6 @@ export default function FamilyTreeGraph({
             strokeWidth,
             strokeDasharray: strokeDash,
           },
-          label: edge.label,
-          labelStyle: {
-            fill: '#334155',
-            fontWeight: 700,
-            fontSize: 11,
-          },
-          labelBgStyle: {
-            fill: '#ffffff',
-            fillOpacity: 0.95,
-            rx: 8,
-            ry: 8,
-          },
-          labelBgPadding: [6, 3],
           markerEnd: {
             type: MarkerType.ArrowClosed,
             color: strokeColor,
@@ -545,6 +524,8 @@ export default function FamilyTreeGraph({
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
+            name="family-tree-search"
+            autoComplete="new-password"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search family member..."
@@ -552,6 +533,10 @@ export default function FamilyTreeGraph({
           />
         </div>
       </div>
+
+      <p className="-mt-3 mb-3 text-xs text-slate-500">
+        Each card names that person’s relationship to you; the lines show how they connect to the family tree.
+      </p>
 
       {/* Interactive Flow Canvas */}
       <div className="relative h-[min(620px,calc(100dvh-12rem))] min-h-[360px] w-full rounded-3xl border border-amber-200/80 overflow-hidden shadow-sm bg-[#FCFBF8]">

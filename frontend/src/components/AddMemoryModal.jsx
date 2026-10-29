@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import CoordinatePicker from './CoordinatePicker';
-import { mergeLocationCoordinates } from '../utils/location';
 import {
   X,
   Plus,
@@ -826,10 +825,8 @@ export default function AddMemoryModal({
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm"
                 />
                 <CoordinatePicker latitude={latitude} longitude={longitude} onChange={(lat, lng) => {
-                  const nextLocation = mergeLocationCoordinates(location, latitude, longitude, lat, lng);
                   setLatitude(lat);
                   setLongitude(lng);
-                  setLocation(nextLocation);
                 }} />
               </div>
             </div>

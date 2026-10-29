@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { X, Save, Loader2 } from 'lucide-react';
 import { updateMemory } from '../services/api';
+import CoordinatePicker from './CoordinatePicker';
 
 export default function EditMemoryModal({ memory, onClose, onSaved }) {
   const [form, setForm] = useState(() => ({
@@ -10,6 +11,8 @@ export default function EditMemoryModal({ memory, onClose, onSaved }) {
     date_occurred: memory.date_occurred || '',
     era: memory.era || '',
     location: memory.location || '',
+    latitude: memory.latitude ?? null,
+    longitude: memory.longitude ?? null,
     category: memory.category || '',
     tagged_people: memory.tagged_people || '',
     emotions: memory.emotions || '',
@@ -59,7 +62,10 @@ export default function EditMemoryModal({ memory, onClose, onSaved }) {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block space-y-1 text-xs font-semibold text-[#37384F]">Date or year<input value={form.date_occurred} onChange={setField('date_occurred')} className="w-full rounded-xl border border-[#EAEAEC] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#89BE88]/50" /></label>
           <label className="block space-y-1 text-xs font-semibold text-[#37384F]">Era<input value={form.era} onChange={setField('era')} className="w-full rounded-xl border border-[#EAEAEC] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#89BE88]/50" /></label>
-          <label className="block space-y-1 text-xs font-semibold text-[#37384F]">Location<input value={form.location} onChange={setField('location')} className="w-full rounded-xl border border-[#EAEAEC] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#89BE88]/50" /></label>
+          <div className="space-y-1 text-xs font-semibold text-[#37384F]">
+            <label className="block">Location (place name)<input value={form.location} onChange={setField('location')} className="mt-1 w-full rounded-xl border border-[#EAEAEC] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#89BE88]/50" /></label>
+            <CoordinatePicker latitude={form.latitude} longitude={form.longitude} onChange={(latitude, longitude) => setForm((current) => ({ ...current, latitude, longitude }))} />
+          </div>
           <label className="block space-y-1 text-xs font-semibold text-[#37384F]">Category<input value={form.category} onChange={setField('category')} className="w-full rounded-xl border border-[#EAEAEC] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#89BE88]/50" /></label>
           <label className="block space-y-1 text-xs font-semibold text-[#37384F]">Loved ones<input value={form.tagged_people} onChange={setField('tagged_people')} className="w-full rounded-xl border border-[#EAEAEC] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#89BE88]/50" /></label>
           <label className="block space-y-1 text-xs font-semibold text-[#37384F]">Emotions<input value={form.emotions} onChange={setField('emotions')} className="w-full rounded-xl border border-[#EAEAEC] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#89BE88]/50" /></label>

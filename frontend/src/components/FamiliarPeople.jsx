@@ -257,6 +257,8 @@ export default function FamiliarPeople({ people = [], patientProfile, onFilterMe
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#9AA5B5]" />
             <input
               type="text"
+              name="family-member-search"
+              autoComplete="new-password"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search loved ones..."

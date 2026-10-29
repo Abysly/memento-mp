@@ -1283,6 +1283,8 @@ export default function RoutineCalendar({
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
               <input
                 type="text"
+                name="calendar-agenda-search"
+                autoComplete="new-password"
                 value={agendaSearch}
                 onChange={(e) => setAgendaSearch(e.target.value)}
                 placeholder="Search events, notes, locations..."
@@ -1796,15 +1798,8 @@ function EventModal({ isOpen, onClose, defaultDate, eventItem, people = [], onSa
               className="w-full px-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
             />
             <CoordinatePicker latitude={latitude} longitude={longitude} onChange={(lat, lng) => {
-              const previousCoordinates = latitude != null && longitude != null
-                ? `${Number(latitude).toFixed(6)}, ${Number(longitude).toFixed(6)}`
-                : '';
               setLatitude(lat);
               setLongitude(lng);
-              setLocation((current) => {
-                if (lat == null || lng == null) return current === previousCoordinates ? '' : current;
-                return `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}`;
-              });
             }} />
           </div>
 

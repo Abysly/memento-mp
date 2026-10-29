@@ -400,11 +400,14 @@ export default function MemoryQuiz({
                                 : 'bg-slate-200 text-slate-500'
                             }`}
                           >
-                            {cat.available_count} available
+                            {cat.content_count ?? cat.available_count} saved
                           </span>
                         </div>
                         <p className="text-xs text-slate-500 leading-relaxed">
                           {cat.description}
+                        </p>
+                        <p className="text-[10px] font-medium text-slate-400">
+                          Up to {cat.available_count} quiz questions
                         </p>
                       </div>
                     </button>

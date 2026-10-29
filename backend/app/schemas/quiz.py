@@ -8,6 +8,7 @@ class QuizCategoryAvailability(BaseModel):
     description: str
     is_eligible: bool
     available_count: int
+    content_count: int = 0
     supported_formats: List[str]
 
 class QuizAvailabilityResponse(BaseModel):

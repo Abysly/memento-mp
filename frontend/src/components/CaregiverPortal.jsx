@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import CoordinatePicker from './CoordinatePicker';
-import { mergeLocationCoordinates } from '../utils/location';
 import {
   Upload,
   Sparkles,
@@ -22,6 +21,7 @@ import {
   ChevronDown,
   Search,
   Check,
+  Pencil,
   Image as ImageIcon,
   Loader2,
 } from 'lucide-react';
@@ -31,6 +31,8 @@ import {
   createMemory,
   deleteMemory,
   createPerson,
+  updatePerson,
+  deletePerson,
   uploadPersonPhoto,
   formatImageUrl,
   resetPatientData,
@@ -40,6 +42,7 @@ import CaregiverMoodHistory from './CaregiverMoodHistory';
 import RoutineCalendar from './RoutineCalendar';
 import { calculateAgeFromDob } from './ProfileSettingsModal';
 import CaregiverPinSettingsModal from './CaregiverPinSettingsModal';
+import EditMemoryModal from './EditMemoryModal';
 
 export default function CaregiverPortal({
   memories = [],
@@ -86,6 +89,7 @@ export default function CaregiverPortal({
   const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
   const [saveErrorMsg, setSaveErrorMsg] = useState('');
   const [isSavingMemory, setIsSavingMemory] = useState(false);
+  const [editingMemory, setEditingMemory] = useState(null);
   const memorySubmitLock = useRef(false);
   const [exifInfo, setExifInfo] = useState(null);
 
@@ -104,6 +108,7 @@ export default function CaregiverPortal({
   const [personSaveSuccess, setPersonSaveSuccess] = useState('');
   const [personSaveError, setPersonSaveError] = useState('');
   const [isSavingPerson, setIsSavingPerson] = useState(false);
+  const [editingPerson, setEditingPerson] = useState(null);
   const personSubmitLock = useRef(false);
 
   const handlePersonPhotoUpload = async (e) => {
@@ -262,6 +267,8 @@ export default function CaregiverPortal({
         date_occurred: dateOccurred,
         era: timeAnchor,
         location,
+        latitude,
+        longitude,
         category,
         image_url: uploadedUrl || null,
         tagged_people: taggedPeople,
@@ -296,8 +303,41 @@ export default function CaregiverPortal({
 
   const handleDelete = async (id) => {
     if (confirm(`Are you sure you want to remove this memory from ${patientName}’s vault?`)) {
-      await deleteMemory(id);
-      if (onDataChanged) onDataChanged();
+      try {
+        await deleteMemory(id);
+        if (onDataChanged) await onDataChanged();
+      } catch (err) {
+        console.error('Error deleting memory:', err);
+        alert(err?.response?.data?.detail || 'Could not remove this memory. Please try again.');
+      }
+    }
+  };
+
+  const handleEditPerson = (person) => {
+    setEditingPerson(person);
+    setNewPersonName(person.name || '');
+    setNewPersonRole(person.relationship || '');
+    setNewPersonGender(person.gender || '');
+    setNewPersonDob(person.date_of_birth || '');
+    setNewPersonAge(person.age == null ? '' : String(person.age));
+    setNewPersonBio(person.bio || '');
+    setNewPersonMemories(person.key_memories_summary || '');
+    setNewPersonPhone(person.phone_number || '');
+    setNewPersonPhoto(person.photo_url || '');
+    setPersonSaveError('');
+    setPersonSaveSuccess('');
+    setActiveSubTab('people');
+  };
+
+  const handleDeletePerson = async (person) => {
+    if (!person?.id || !window.confirm(`Remove ${person.name} from ${patientName}'s loved ones? This cannot be undone.`)) return;
+    setPersonSaveError('');
+    try {
+      await deletePerson(person.id);
+      if (onDataChanged) await onDataChanged();
+    } catch (err) {
+      console.error('Error deleting loved one:', err);
+      setPersonSaveError(err?.response?.data?.detail || 'Could not remove this loved one. Please try again.');
     }
   };
 
@@ -311,7 +351,8 @@ export default function CaregiverPortal({
     setPersonSaveSuccess('');
     setPersonSaveError('');
     try {
-      await createPerson({
+      const personData = {
+        ...(editingPerson || {}),
         name: newPersonName,
         relationship: newPersonRole,
         gender: newPersonGender || null,
@@ -320,13 +361,16 @@ export default function CaregiverPortal({
         bio: newPersonBio,
         key_memories_summary: newPersonMemories,
         phone_number: newPersonPhone,
-        photo_url:
-          newPersonPhoto ||
-          'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80',
-        last_seen: 'Recently',
-      });
+        photo_url: newPersonPhoto || editingPerson?.photo_url || (
+          editingPerson ? null : 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80'
+        ),
+        last_seen: editingPerson?.last_seen || 'Recently',
+      };
+      if (editingPerson) await updatePerson(editingPerson.id, personData);
+      else await createPerson(personData);
 
-      setPersonSaveSuccess(`Added ${newPersonName} to ${patientName}’s familiar circle!`);
+      setPersonSaveSuccess(editingPerson ? `Updated ${newPersonName} in ${patientName}’s familiar circle.` : `Added ${newPersonName} to ${patientName}’s familiar circle!`);
+      setEditingPerson(null);
       setNewPersonName('');
       setNewPersonRole('');
       setNewPersonGender('');
@@ -647,10 +691,8 @@ export default function CaregiverPortal({
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm"
                     />
                     <CoordinatePicker latitude={latitude} longitude={longitude} onChange={(lat, lng) => {
-                      const nextLocation = mergeLocationCoordinates(location, latitude, longitude, lat, lng);
                       setLatitude(lat);
                       setLongitude(lng);
-                      setLocation(nextLocation);
                     }} />
                   </div>
 
@@ -681,6 +723,8 @@ export default function CaregiverPortal({
                             <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                             <input
                               type="search"
+                              name="caregiver-loved-one-search"
+                              autoComplete="new-password"
                               value={peopleSearch}
                               onChange={(event) => setPeopleSearch(event.target.value)}
                               aria-label="Search loved ones"
@@ -789,7 +833,7 @@ export default function CaregiverPortal({
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
           <h2 className="text-xl font-bold text-slate-900">Existing Memory Entries</h2>
           <p className="text-xs text-slate-500">
-            Review or remove past memories if details need correcting.
+              Edit saved details or remove memories from the vault.
           </p>
 
           {memories.length === 0 ? (
@@ -820,13 +864,26 @@ export default function CaregiverPortal({
                     </div>
                   </div>
 
-                  <button
-                    onClick={() => handleDelete(mem.id)}
-                    className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl transition"
-                    title="Remove memory"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setEditingMemory(mem)}
+                      className="rounded-xl p-2 text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-700"
+                      title="Edit memory"
+                      aria-label={`Edit ${mem.title}`}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(mem.id)}
+                      className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl transition"
+                      title="Remove memory"
+                      aria-label={`Remove ${mem.title}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -838,7 +895,7 @@ export default function CaregiverPortal({
       {activeSubTab === 'people' && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
           <div>
-            <h2 className="text-xl font-bold text-slate-900">Add New Loved One to Directory</h2>
+            <h2 className="text-xl font-bold text-slate-900">{editingPerson ? `Edit ${editingPerson.name}` : 'Add New Loved One to Directory'}</h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Enter their name, relationship role (*e.g. Your Daughter, Primary Caregiver*), and photo so the face recognizer and companion can guide {patientName}.
             </p>
@@ -1020,8 +1077,28 @@ export default function CaregiverPortal({
                 className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#89BE88] hover:bg-[#7FAF7E] disabled:cursor-not-allowed disabled:opacity-60 text-white font-bold text-sm shadow-md transition"
               >
                 {isSavingPerson && <Loader2 className="h-4 w-4 animate-spin" />}
-                {isSavingPerson ? 'Saving loved one…' : 'Add Person to Family Circle'}
+                {isSavingPerson ? 'Saving loved one…' : editingPerson ? 'Save Loved One' : 'Add Person to Family Circle'}
               </button>
+              {editingPerson && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingPerson(null);
+                    setNewPersonName('');
+                    setNewPersonRole('');
+                    setNewPersonGender('');
+                    setNewPersonDob('');
+                    setNewPersonAge('');
+                    setNewPersonBio('');
+                    setNewPersonMemories('');
+                    setNewPersonPhone('');
+                    setNewPersonPhoto('');
+                  }}
+                  className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-600 transition hover:bg-slate-50"
+                >
+                  Cancel edit
+                </button>
+              )}
             </div>
           </form>
 
@@ -1059,6 +1136,26 @@ export default function CaregiverPortal({
                       <h4 className="truncate text-sm font-bold text-[#37384F]">{person.name}</h4>
                       <p className="truncate text-xs font-medium text-[#4A7B49]">{person.relationship}</p>
                       {person.bio && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">{person.bio}</p>}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleEditPerson(person)}
+                        className="rounded-lg p-2 text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-700"
+                        title={`Edit ${person.name}`}
+                        aria-label={`Edit ${person.name}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePerson(person)}
+                        className="rounded-lg p-2 text-rose-500 transition hover:bg-rose-50"
+                        title={`Remove ${person.name}`}
+                        aria-label={`Remove ${person.name}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     </div>
                   </article>
                 ))}
@@ -1198,6 +1295,13 @@ export default function CaregiverPortal({
         isOpen={isPinSettingsOpen}
         onClose={() => setIsPinSettingsOpen(false)}
       />
+      {editingMemory && (
+        <EditMemoryModal
+          memory={editingMemory}
+          onClose={() => setEditingMemory(null)}
+          onSaved={onDataChanged}
+        />
+      )}
     </div>
   );
 }

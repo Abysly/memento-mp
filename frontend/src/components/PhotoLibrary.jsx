@@ -316,7 +316,7 @@ export default function PhotoLibrary() {
         <span className="text-[11px] text-[#9AA5B5]">Choose a date and album before uploading; Birthday uploads appear in Birthdays.</span>
         <label className="relative ml-auto min-w-[12rem] flex-1 sm:max-w-xs">
           <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9AA5B5]" />
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search photos" className="w-full rounded-xl border border-[#EAEAEC] py-2 pl-9 pr-3 text-xs text-[#37384F] outline-none focus:border-[#89BE88]" />
+          <input type="search" name="photo-library-search" autoComplete="new-password" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search photos" className="w-full rounded-xl border border-[#EAEAEC] py-2 pl-9 pr-3 text-xs text-[#37384F] outline-none focus:border-[#89BE88]" />
         </label>
       </div>
 
