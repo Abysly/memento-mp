@@ -362,6 +362,14 @@ function App() {
     }
   };
 
+  const handleEnterDemo = async () => {
+    await loadAllData();
+    setMode('patient');
+    setActiveTab('today');
+    localStorage.setItem('memento_entered', 'true');
+    setIsWelcomeScreenActive(false);
+  };
+
   const handleLeaveMemento = () => {
     localStorage.removeItem('memento_entered');
     setIsWelcomeScreenActive(true);
@@ -1055,6 +1063,7 @@ function App() {
           patientProfile={orientation}
           hasPatient={hasPatient}
           onEnterMemento={handleEnterMemento}
+          onEnterDemo={handleEnterDemo}
           onOpenAddPatient={() => setIsAddPatientModalOpen(true)}
           onRequestCaregiverAccess={() => {
             setIsWelcomeScreenActive(false);

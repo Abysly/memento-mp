@@ -8,6 +8,7 @@ import {
   User,
   UserPlus,
   Clock,
+  MonitorPlay,
 } from 'lucide-react';
 import { formatImageUrl } from '../services/api';
 
@@ -15,6 +16,7 @@ export default function WelcomeScreen({
   patientProfile,
   hasPatient,
   onEnterMemento,
+  onEnterDemo,
   onOpenAddPatient,
   onRequestCaregiverAccess,
   onSetCaregiverPin,
@@ -106,6 +108,19 @@ export default function WelcomeScreen({
               <span>Enter Memento</span>
               <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
             </button>
+
+            <div className="space-y-2">
+              <button
+                onClick={onEnterDemo}
+                className="w-full py-3.5 px-6 rounded-2xl bg-[#F1F6F0] hover:bg-[#E7F0E5] border border-[#D8E6D8] text-[#4A7B49] font-extrabold text-sm transition-all duration-200 flex items-center justify-center gap-2.5 active:scale-[0.99] cursor-pointer"
+              >
+                <MonitorPlay className="w-4 h-4" />
+                <span>Login as Demo</span>
+              </button>
+              <p className="text-[11px] leading-relaxed text-[#9AA5B5]">
+                Opens the records already saved in this Memento app for your presentation.
+              </p>
+            </div>
 
             {/* Caregiver Access Link */}
             {onSetCaregiverPin && !patientProfile?.caregiver_pin_configured ? (

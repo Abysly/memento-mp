@@ -1,0 +1,25 @@
+flowchart LR
+    User[Patient / Caregiver]
+    User -->|records and queries| P1([1.0 Profile and memory management])
+    User -->|events and medication actions| P2([2.0 Schedule and care-record management])
+    User -->|question| P3([3.0 Companion and quiz context])
+    User -->|photo upload / identity review| P4([4.0 Photo and recognition processing])
+    User -->|location request| P5([5.0 Map and location processing])
+    P1 <-->|profile, memories, people| D1[(D1 Relational database)]
+    P2 <-->|events, routines, medicines, mood| D1
+    P3 -->|read context| D1
+    P3 -->|optional prompt| X1[Google Gemini]
+    X1 -->|response| P3
+    P4 <-->|photo metadata| D1
+    P4 <-->|image bytes| D2[(D2 Local media files)]
+    P4 <-->|face identities, embeddings, review queue| D3[(D3 JSON face store and image files)]
+    P4 -->|candidate faces| User
+    User -->|confirm / dismiss candidate| P4
+    P5 <-->|event and memory coordinates, GPS log| D1
+    P5 -->|place query| X2[Nominatim]
+    X2 -->|geocoded place| P5
+    X3[OpenStreetMap tiles] -->|map tile imagery| P5
+    P1 -->|records and views| User
+    P2 -->|schedule and status| User
+    P3 -->|answer / quiz| User
+    P5 -->|map and geofence status| User

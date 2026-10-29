@@ -1,0 +1,37 @@
+flowchart LR
+    Patient[Patient]
+    Caregiver[Caregiver]
+    Gemini[External: Google Gemini]
+    Speech[External: speech recognition]
+    Geo[External: Nominatim / OSM]
+    subgraph System[Memento application]
+      U1([View orientation])
+      U2([Browse and manage memories])
+      U3([Browse people and relationships])
+      U4([Manage calendar and routines])
+      U5([Review medication and mood records])
+      U6([Ask context question])
+      U7([Upload photos and review face candidates])
+      U8([View map and saved locations])
+      U9([Play games and quizzes])
+      U10([Manage patient profile and features])
+    end
+    Patient --- U1
+    Patient --- U2
+    Patient --- U3
+    Patient --- U4
+    Patient --- U5
+    Patient --- U6
+    Patient --- U8
+    Patient --- U9
+    Caregiver --- U2
+    Caregiver --- U3
+    Caregiver --- U4
+    Caregiver --- U5
+    Caregiver --- U6
+    Caregiver --- U7
+    Caregiver --- U8
+    Caregiver --- U10
+    U6 -. optional request .-> Gemini
+    U7 -. optional audio transcription .-> Speech
+    U8 -. optional geocoding / map tiles .-> Geo

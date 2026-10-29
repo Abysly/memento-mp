@@ -1,0 +1,13 @@
+flowchart LR
+    Patient[External entity: Patient] -->|memories, questions, mood, schedule actions| P0([0 Memento memory-assistance system])
+    Caregiver[External entity: Caregiver] -->|profile, people, routines, medication and review actions| P0
+    P0 -->|orientation, records, reminders, responses, map and review views| Patient
+    P0 -->|management views, status and candidate reviews| Caregiver
+    P0 -->|optional prompt and selected record context| Gemini[External system: Google Gemini]
+    Gemini -->|generated text response| P0
+    P0 -->|optional speech audio| Speech[External system: Google speech recognition]
+    Speech -->|transcription text| P0
+    P0 -->|place query / coordinates| Geo[External system: Nominatim]
+    Geo -->|place result / address| P0
+    Tiles[External system: OpenStreetMap tile servers] -->|map tiles| P0
+    Device[External entity: Browser/device APIs] <-->|GPS, speech, notifications, media| P0
