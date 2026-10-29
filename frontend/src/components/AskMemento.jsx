@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   Sparkles,
   Send,
@@ -15,9 +15,12 @@ import {
   X,
   ShieldCheck,
   Check,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 import { chatWithCompanion, getCompanionKnowledgeTags } from '../services/api';
 import { speakText, stopSpeech } from '../utils/speech';
+import { useSpeechRecognition } from '../utils/useSpeechRecognition';
 
 export default function AskMemento({ patientName = null, onNavigateTab }) {
   const [messages, setMessages] = useState([
@@ -44,6 +47,22 @@ export default function AskMemento({ patientName = null, onNavigateTab }) {
   const [isTagsModalOpen, setIsTagsModalOpen] = useState(false);
   const [activeCategoryTab, setActiveCategoryTab] = useState('all');
   const chatBottomRef = useRef(null);
+  const textBeforeDictationRef = useRef('');
+
+  const handleSpeechResult = useCallback((spokenText) => {
+    const prefix = textBeforeDictationRef.current;
+    setInputText([prefix, spokenText].filter(Boolean).join(' '));
+  }, []);
+
+  const {
+    isSupported: isSpeechSupported,
+    isListening,
+    startListening,
+    stopListening,
+    resetTranscript,
+    interimTranscript,
+    error: speechError,
+  } = useSpeechRecognition({ onResult: handleSpeechResult });
 
   useEffect(() => {
     const fetchKnowledge = async () => {
@@ -62,6 +81,10 @@ export default function AskMemento({ patientName = null, onNavigateTab }) {
   }, [messages]);
 
   const handleSendMessage = async (queryText) => {
+    if (isListening) {
+      stopListening();
+      return;
+    }
     const textToSend = queryText || inputText;
     if (!textToSend.trim() || isLoading) return;
 
@@ -114,6 +137,17 @@ export default function AskMemento({ patientName = null, onNavigateTab }) {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleToggleDictation = () => {
+    if (isListening) {
+      stopListening();
+      return;
+    }
+
+    textBeforeDictationRef.current = inputText.trim();
+    resetTranscript();
+    startListening();
   };
 
   const handleToggleSpeak = (msg) => {
@@ -325,22 +359,49 @@ export default function AskMemento({ patientName = null, onNavigateTab }) {
             }}
             className="flex items-center gap-2.5"
           >
-            <input
-              type="text"
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              placeholder="Ask Memento a question..."
-              className="flex-1 px-4 py-2.5 bg-[#F7F7F5] border border-[#EAEAEC] rounded-xl text-xs sm:text-sm text-[#37384F] placeholder-[#9AA5B5] focus:outline-none focus:ring-1 focus:ring-[#89BE88] focus:bg-white"
-            />
+            <div className="relative min-w-0 flex-1">
+              <input
+                type="text"
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                placeholder={isListening ? 'Listening… speak your question' : 'Ask Memento a question...'}
+                aria-label="Ask Memento a question"
+                className="w-full px-4 py-2.5 pr-11 bg-[#F7F7F5] border border-[#EAEAEC] rounded-xl text-xs sm:text-sm text-[#37384F] placeholder-[#9AA5B5] focus:outline-none focus:ring-1 focus:ring-[#89BE88] focus:bg-white"
+              />
+              <button
+                type="button"
+                onClick={handleToggleDictation}
+                disabled={!isSpeechSupported || isLoading}
+                aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
+                aria-pressed={isListening}
+                title={!isSpeechSupported ? 'Voice input is not supported in this browser' : isListening ? 'Stop listening' : 'Speak your question'}
+                className={`absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-lg transition ${
+                  isListening
+                    ? 'bg-rose-100 text-rose-700 animate-pulse'
+                    : 'text-[#5F965E] hover:bg-[#EDF5EB]'
+                } disabled:cursor-not-allowed disabled:opacity-40`}
+              >
+                {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </button>
+            </div>
             <button
               type="submit"
-              disabled={!inputText.trim() || isLoading}
+              disabled={!inputText.trim() || isLoading || isListening}
               className="px-4 py-2.5 rounded-xl bg-[#89BE88] hover:bg-[#7FAF7E] disabled:opacity-50 text-white font-bold text-xs sm:text-sm shadow-xs transition flex items-center gap-1.5 shrink-0"
             >
               <span>Ask</span>
               <Send className="w-3.5 h-3.5" />
             </button>
           </form>
+          {(speechError || (isSpeechSupported && isListening && interimTranscript)) && (
+            <p className={`mt-2 px-1 text-[11px] ${speechError ? 'text-rose-600' : 'text-[#5F965E]'}`} role="status">
+              {speechError
+                ? speechError === 'not-allowed' || speechError === 'service-not-allowed'
+                  ? 'Allow microphone access in your browser to use voice input.'
+                  : `Voice input stopped: ${speechError}.`
+                : `Hearing: ${interimTranscript}`}
+            </p>
+          )}
         </div>
       </div>
 
