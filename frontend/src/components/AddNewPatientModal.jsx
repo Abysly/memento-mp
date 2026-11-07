@@ -57,7 +57,6 @@ export default function AddNewPatientModal({
 
   const [homeAddress, setHomeAddress] = useState('');
   const [roomDetails, setRoomDetails] = useState('');
-  const [diagnosisStage, setDiagnosisStage] = useState('Mild Cognitive Support');
 
   // Photo
   const [photoFile, setPhotoFile] = useState(null);
@@ -165,7 +164,6 @@ export default function AddNewPatientModal({
         age: age === '' ? null : age,
         home_address: homeAddress.trim() || null,
         room_details: roomDetails.trim() || null,
-        diagnosis_stage: diagnosisStage || 'Cognitive Support',
         avatar_url: avatarUrl || null,
         emergency_contact_name: emergencyName.trim() || null,
         emergency_contact_phone: emergencyPhone.trim() || null,
@@ -397,23 +395,6 @@ export default function AddNewPatientModal({
                 <p className="text-[11px] text-[#9AA5B5] mt-1 font-medium">
                   A comforting visual reminder of their immediate room
                 </p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-extrabold text-[#37384F] mb-1.5">
-                  Care & Memory Support Stage
-                </label>
-                <select
-                  value={diagnosisStage}
-                  onChange={(e) => setDiagnosisStage(e.target.value)}
-                  className="w-full px-4 py-3 rounded-2xl border border-[#EAEAEC] bg-white text-sm text-[#37384F] font-semibold focus:border-[#89BE88] focus:ring-2 focus:ring-[#89BE88]/20 outline-none transition"
-                >
-                  <option value="Independent / Mild Support">Independent / Mild Support</option>
-                  <option value="Mild Cognitive Support">Mild Cognitive Support</option>
-                  <option value="Moderate Memory Support">Moderate Memory Support</option>
-                  <option value="Advanced Daily Assistance">Advanced Daily Assistance</option>
-                  <option value="General Wellness">General Wellness</option>
-                </select>
               </div>
 
               <div className="pt-2 flex items-center justify-between">

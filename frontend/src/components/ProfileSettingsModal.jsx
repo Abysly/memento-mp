@@ -367,7 +367,6 @@ export default function ProfileSettingsModal({
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [age, setAge] = useState('');
   const [avatarUrl, setAvatarUrl] = useState(AVATAR_PRESETS[0].url);
-  const [diagnosisStage, setDiagnosisStage] = useState('Mild Cognitive Support');
   const [homeAddress, setHomeAddress] = useState('');
   const [roomDetails, setRoomDetails] = useState('');
   const [contactName, setContactName] = useState('');
@@ -393,7 +392,6 @@ export default function ProfileSettingsModal({
         : ''
     );
     setAvatarUrl(p.avatar_url || AVATAR_PRESETS[0].url);
-    setDiagnosisStage(p.diagnosis_stage || 'Mild Cognitive Support');
     setHomeAddress(p.home_address || '');
     setRoomDetails(p.room_details || '');
     setContactName(p.emergency_contact_name || '');
@@ -458,7 +456,6 @@ export default function ProfileSettingsModal({
         date_of_birth: dateOfBirth || null,
         age: age ? parseInt(age, 10) : null,
         avatar_url: avatarUrl,
-        diagnosis_stage: diagnosisStage,
         home_address: homeAddress.trim(),
         room_details: roomDetails.trim(),
         emergency_contact_name: contactName.trim(),
@@ -696,23 +693,6 @@ export default function ProfileSettingsModal({
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAEC] bg-white text-xs sm:text-sm text-[#37384F] focus:outline-none focus:border-[#89BE88]"
                   />
                 </div>
-              </div>
-
-              {/* Diagnosis Stage */}
-              <div>
-                <label className="block text-xs font-bold text-[#37384F] uppercase tracking-wider mb-1">
-                  Cognitive Stage & Support Level
-                </label>
-                <select
-                  value={diagnosisStage}
-                  onChange={(e) => setDiagnosisStage(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAEC] bg-white text-xs sm:text-sm text-[#37384F] focus:outline-none focus:border-[#89BE88]"
-                >
-                  <option value="Mild Cognitive Support">Mild Cognitive Support</option>
-                  <option value="Early-Stage Memory Care">Early-Stage Memory Care</option>
-                  <option value="Moderate Assisted Care">Moderate Assisted Care</option>
-                  <option value="Full Reassurance & Grounding">Full Reassurance & Grounding</option>
-                </select>
               </div>
 
               {/* Home Address & Room Details */}

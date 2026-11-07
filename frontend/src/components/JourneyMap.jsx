@@ -7,6 +7,7 @@ import {
   Polyline,
   Circle,
   useMap,
+  useMapEvents,
 } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -150,6 +151,15 @@ function MapAutoBounds({ bounds, center, target, onTargetApplied }) {
   return null;
 }
 
+function DebugRouteMapClick({ enabled, onSelect }) {
+  useMapEvents({
+    click(event) {
+      if (enabled) onSelect([event.latlng.lat, event.latlng.lng]);
+    },
+  });
+  return null;
+}
+
 export default function JourneyMap({ orientation, voiceEnabled = true, onOpenMarker, focusCoordinates, onFocusApplied }) {
   const patientName = orientation?.preferred_name || null;
 
@@ -159,6 +169,10 @@ export default function JourneyMap({ orientation, voiceEnabled = true, onOpenMar
   const [geofence, setGeofence] = useState(null);
   const [returnRoute, setReturnRoute] = useState(null);
   const [isGuidingHome, setIsGuidingHome] = useState(false);
+  const [isDebugRouteOpen, setIsDebugRouteOpen] = useState(false);
+  const [debugStart, setDebugStart] = useState(null);
+  const [debugRoute, setDebugRoute] = useState(null);
+  const [isDebugRouteLoading, setIsDebugRouteLoading] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSpeakingDirections, setIsSpeakingDirections] = useState(false);
   const [toastMessage, setToastMessage] = useState({ type: '', text: '' });
@@ -521,6 +535,41 @@ export default function JourneyMap({ orientation, voiceEnabled = true, onOpenMar
     setReturnRoute(null);
   };
 
+  const closeDebugRoute = () => {
+    setIsDebugRouteOpen(false);
+    setDebugStart(null);
+    setDebugRoute(null);
+    setIsDebugRouteLoading(false);
+  };
+
+  const handleGenerateDebugRoute = async () => {
+    if (!debugStart) {
+      showToast('error', 'Click a point on the map to place the route start marker.');
+      return;
+    }
+    if (!geofence) {
+      showToast('error', 'Set the Home Safe Zone before generating a route.');
+      return;
+    }
+    setIsDebugRouteLoading(true);
+    setDebugRoute(null);
+    try {
+      const route = await getReturnHomeRoute({
+        origin_latitude: debugStart[0],
+        origin_longitude: debugStart[1],
+      });
+      setDebugRoute(route);
+      if (route.origin?.latitude != null && route.origin?.longitude != null) {
+        setDebugStart([route.origin.latitude, route.origin.longitude]);
+      }
+    } catch (err) {
+      console.error('Debug route request failed:', err);
+      showToast('error', err?.response?.data?.detail || 'Could not generate a walking route from that point.');
+    } finally {
+      setIsDebugRouteLoading(false);
+    }
+  };
+
   const showToast = (type, text) => {
     setToastMessage({ type, text });
     setTimeout(() => setToastMessage({ type: '', text: '' }), 4500);
@@ -562,6 +611,7 @@ export default function JourneyMap({ orientation, voiceEnabled = true, onOpenMar
 
   // Active Map Bounds to auto-fit
   const mapBounds = useMemo(() => {
+    if (isDebugRouteOpen && debugRoute?.polyline) return debugRoute.polyline;
     if (isGuidingHome && returnRoute?.polyline) {
       return returnRoute.polyline;
     }
@@ -569,7 +619,7 @@ export default function JourneyMap({ orientation, voiceEnabled = true, onOpenMar
       return [homeCenter, ...savedMarkers.map((marker) => [Number(marker.latitude), Number(marker.longitude)])];
     }
     return null;
-  }, [isGuidingHome, returnRoute, savedMarkers, homeCenter]);
+  }, [isDebugRouteOpen, debugRoute, isGuidingHome, returnRoute, savedMarkers, homeCenter]);
 
   return (
     <div className="space-y-6 animate-fade-in max-w-7xl mx-auto select-none">
@@ -832,6 +882,15 @@ export default function JourneyMap({ orientation, voiceEnabled = true, onOpenMar
             <span>Set Current Location as Home Base</span>
           </button>
 
+          <button
+            onClick={() => isDebugRouteOpen ? closeDebugRoute() : setIsDebugRouteOpen(true)}
+            className={`px-4 py-2.5 rounded-xl border font-bold text-xs sm:text-sm transition flex items-center gap-2 cursor-pointer ${isDebugRouteOpen ? 'bg-rose-50 hover:bg-rose-100 text-rose-800 border-rose-200' : 'bg-violet-50 hover:bg-violet-100 text-violet-800 border-violet-200'}`}
+            title={isDebugRouteOpen ? 'Close debug route and remove its temporary marker' : 'Click a map point to generate a temporary route to home'}
+          >
+            {isDebugRouteOpen ? <X className="w-4 h-4" /> : <Navigation className="w-4 h-4" />}
+            <span>{isDebugRouteOpen ? 'Close Debug Route' : 'Debug Route'}</span>
+          </button>
+
           {/* Indoor / Desktop Walk Simulation */}
           {isSimulatingWalk ? (
             <button
@@ -874,6 +933,43 @@ export default function JourneyMap({ orientation, voiceEnabled = true, onOpenMar
         </div>
       </div>
 
+      {isDebugRouteOpen && (
+        <div className="rounded-2xl border border-violet-200 bg-violet-50 p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm font-medium text-violet-950">
+            {debugStart
+              ? `Start marker placed at ${debugStart[0].toFixed(5)}, ${debugStart[1].toFixed(5)}. Generate a temporary route to home.`
+              : 'Click any point on the map to place a temporary route start marker.'}
+          </p>
+          <button
+            type="button"
+            onClick={handleGenerateDebugRoute}
+            disabled={!debugStart || isDebugRouteLoading || !geofence}
+            className="shrink-0 rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isDebugRouteLoading ? 'Generating Route…' : 'Generate Route to Home'}
+          </button>
+        </div>
+      )}
+
+      {isDebugRouteOpen && debugRoute && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-bold text-slate-900">Route Instructions</h3>
+            <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-bold text-violet-900">
+              {debugRoute.distance_meters >= 1000 ? `${(debugRoute.distance_meters / 1000).toFixed(1)} km` : `${Math.round(debugRoute.distance_meters)} m`} · about {debugRoute.estimated_walk_minutes} min
+            </span>
+          </div>
+          <ol className="max-h-64 space-y-2 overflow-y-auto">
+            {debugRoute.waypoints.map((step, index) => (
+              <li key={`${index}-${step.latitude}-${step.longitude}`} className="flex gap-3 rounded-xl bg-slate-50 px-3 py-2.5 text-sm">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-700 text-xs font-bold text-white">{index + 1}</span>
+                <span className="text-slate-700">{step.step_label}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
       <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-end gap-3">
         <form onSubmit={searchMapPlace} className="flex w-full min-w-0 flex-col gap-2 sm:flex-1 sm:flex-row">
           <label className="min-w-0 flex-1"><span className="mb-1 block text-xs font-semibold text-slate-600">Search places</span><input type="search" name="map-place-search" autoComplete="new-password" value={mapSearch} onChange={(e) => setMapSearch(e.target.value)} placeholder="Search a town, address, or landmark" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label>
@@ -906,10 +1002,28 @@ export default function JourneyMap({ orientation, voiceEnabled = true, onOpenMar
               target={searchCoords || focusCoordinates}
               onTargetApplied={focusCoordinates ? onFocusApplied : undefined}
             />
+            <DebugRouteMapClick
+              enabled={isDebugRouteOpen}
+              onSelect={(point) => {
+                setDebugStart(point);
+                setDebugRoute(null);
+              }}
+            />
             {searchCoords && <Marker position={searchCoords}><Popup><div className="space-y-1"><div className="text-sm font-semibold">Map search result</div><div className="text-xs font-mono text-slate-500">{searchCoords[0].toFixed(6)}, {searchCoords[1].toFixed(6)}</div><div className="flex gap-3 pt-1"><button className="text-xs font-bold text-slate-700" onClick={() => copyMarkerCoordinates({ latitude: searchCoords[0], longitude: searchCoords[1] })}>Copy coordinates</button><a className="text-xs font-bold text-blue-700" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${searchCoords[0]},${searchCoords[1]}`)}`} target="_blank" rel="noopener noreferrer">Open in Google Maps</a></div></div></Popup></Marker>}
             {savedMarkers.map((saved) => <Marker key={`${saved.source_type}-${saved.id}`} position={[saved.latitude, saved.longitude]} icon={createSavedMarkerIcon(saved.source_type)}>
               <Popup><div className="min-w-40 space-y-1"><div className="font-bold text-slate-900">{saved.title}</div><div className="text-xs text-slate-500">{saved.location || (saved.source_type === 'event' ? saved.event_date : saved.date_occurred) || (saved.source_type === 'event' ? 'Calendar event' : 'Memory')}</div><div className="text-xs font-mono text-slate-500">{Number(saved.latitude).toFixed(6)}, {Number(saved.longitude).toFixed(6)}</div><div className="flex flex-wrap gap-x-3 gap-y-1 pt-1"><button className="text-xs font-bold text-emerald-700" onClick={() => onOpenMarker?.(saved)}>Open {saved.source_type === 'event' ? 'event' : 'memory'}</button><button className="text-xs font-bold text-slate-700" onClick={() => copyMarkerCoordinates(saved)}>Copy coordinates</button><a className="text-xs font-bold text-blue-700" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${saved.latitude},${saved.longitude}`)}`} target="_blank" rel="noopener noreferrer">Open in Google Maps</a><button className="text-xs font-bold text-rose-600" onClick={() => removeSavedMarker(saved)}>Remove pin</button></div></div></Popup>
             </Marker>)}
+
+            {isDebugRouteOpen && debugStart && (
+              <Marker position={debugStart} icon={createSequenceIcon('S', true)}>
+                <Popup>
+                  <div className="space-y-1 p-1">
+                    <h4 className="text-sm font-bold text-slate-900">Debug route start</h4>
+                    <p className="text-xs text-slate-600">Temporary marker. It disappears when Debug Route is closed.</p>
+                  </div>
+                </Popup>
+              </Marker>
+            )}
 
             {/* 1. Safe Zone Geofence Circle (Green) */}
             {geofence && (
@@ -1009,6 +1123,9 @@ export default function JourneyMap({ orientation, voiceEnabled = true, onOpenMar
                   opacity: 0.9,
                 }}
               />
+            )}
+            {isDebugRouteOpen && debugRoute?.polyline && (
+              <Polyline positions={debugRoute.polyline} pathOptions={{ color: '#7c3aed', weight: 5, opacity: 0.95 }} />
             )}
           </MapContainer>
         </div>

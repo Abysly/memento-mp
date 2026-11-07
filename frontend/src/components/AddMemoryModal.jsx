@@ -162,6 +162,8 @@ export default function AddMemoryModal({
     setIsPlayingRecordedAudio(false);
     setErrorMessage('');
     setSuccessMessage('');
+    memorySubmitLock.current = false;
+    setIsSaving(false);
     onClose();
   };
 
@@ -428,8 +430,8 @@ export default function AddMemoryModal({
     try {
       await createMemory({
         title: title.trim(),
-        description: anecdote.trim() || title.trim(),
-        ai_story: aiStory.trim() || anecdote.trim() || title.trim(),
+        description: anecdote.trim() || null,
+        ai_story: aiStory.trim() || null,
         date_occurred: dateOccurred.trim(),
         era,
         location: location.trim(),
@@ -654,7 +656,6 @@ export default function AddMemoryModal({
                         <p className="text-slate-600 text-xs mt-0.5">
                           {exifMetadata.date_occurred && <span>Taken: <strong>{exifMetadata.date_occurred}</strong></span>}
                           {exifMetadata.location && <span> • Location: <strong>{exifMetadata.location}</strong></span>}
-                          {exifMetadata.era && <span> • Era: <strong>{exifMetadata.era}</strong></span>}
                           {exifMetadata.camera_model && <span> • Camera: {exifMetadata.camera_model}</span>}
                         </p>
                       </div>
@@ -757,31 +758,8 @@ export default function AddMemoryModal({
               />
             </div>
 
-            {/* Time-Anchor Era & Category */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1 flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-[#5F965E]" />
-                  <span>Life Chapter (Time Anchor)</span>
-                </label>
-                <select
-                  value={era}
-                  onChange={(e) => setEra(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm bg-white font-medium"
-                >
-                  <option value="This Week & Recent Days">🌸 This Week & Recent Days</option>
-                  <option value="Recent Years & Trips">
-                    ☀️ Recent Years & Trips
-                  </option>
-                  <option value="Family Years">
-                    🏡 Family Years
-                  </option>
-                  <option value="Youth & Early Life">
-                    🎓 Youth & Early Life
-                  </option>
-                </select>
-              </div>
-
+            {/* Memory Category */}
+            <div>
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
                   Memory Category
@@ -1099,7 +1077,7 @@ export default function AddMemoryModal({
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#6FA66D] hover:bg-[#5F965E] text-white text-xs font-bold transition disabled:opacity-50"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>{isGeneratingStory ? 'Crafting Narrative...' : 'Generate AI Story'}</span>
+                    <span>{isGeneratingStory ? 'Crafting Narrative...' : 'Generate Narrative'}</span>
                   </button>
                 </div>
               </div>
@@ -1108,7 +1086,7 @@ export default function AddMemoryModal({
                 rows={3}
                 value={aiStory}
                 onChange={(e) => setAiStory(e.target.value)}
-                placeholder="Click 'Generate AI Story' to let Memento compose a soothing retelling, or write your own gentle story..."
+                placeholder="Click 'Generate Narrative' to let Memento compose a soothing retelling, or write your own gentle story..."
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#89BE88] focus:outline-none text-sm font-serif-warm leading-relaxed bg-white"
               />
             </div>

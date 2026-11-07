@@ -623,9 +623,6 @@ export default function CaregiverPortal({
                       {exifInfo.location && (
                         <p>📍 Place: <strong>{exifInfo.location}</strong></p>
                       )}
-                      {exifInfo.era && (
-                        <p>⏳ Era: <strong>{exifInfo.era}</strong></p>
-                      )}
                       {exifInfo.camera_model && (
                         <p className="text-[10px] text-slate-500">📷 Device: {exifInfo.camera_model}</p>
                       )}
@@ -649,23 +646,7 @@ export default function CaregiverPortal({
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                      Time-Anchor Era
-                    </label>
-                    <select
-                      value={timeAnchor}
-                      onChange={(e) => setTimeAnchor(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-rose-400 focus:outline-none text-sm bg-white font-medium"
-                    >
-                      <option value="This Week & Recent Days">🌸 This Week & Recent Days</option>
-                      <option value="Recent Years & Trips">☀️ Recent Years & Trips</option>
-                      <option value="Family Years">🏡 Family Years</option>
-                      <option value="Youth & Early Life">🎓 Youth & Early Life</option>
-                    </select>
-                  </div>
-
+                <div className="grid grid-cols-1 gap-4">
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
                       Approximate Date

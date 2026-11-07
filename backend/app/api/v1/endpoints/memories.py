@@ -61,22 +61,12 @@ def get_memory_detail(memory_id: int, db: Session = Depends(get_db)):
 
 @router.post("/", response_model=MemoryResponse)
 def create_memory(memory: MemoryCreate, db: Session = Depends(get_db)):
-    # If story is not supplied, automatically generate therapeutic narrative
-    story = memory.ai_story
-    if not story or len(story.strip()) < 10:
-        story = companion_service.generate_narrative_story(
-            title=memory.title,
-            tagged_people=memory.tagged_people,
-            location=memory.location,
-            date_occurred=memory.date_occurred,
-            category=memory.category or "Family",
-            anecdote=memory.description
-        )
-
     db_memory = Memory(
         title=memory.title,
         description=memory.description,
-        ai_story=story,
+        # Narratives are only generated through the explicit /generate-story action.
+        # Saving a memory with no story must preserve an empty story.
+        ai_story=memory.ai_story.strip() if memory.ai_story and memory.ai_story.strip() else None,
         date_occurred=memory.date_occurred,
         era=memory.era,
         location=memory.location,

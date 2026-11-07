@@ -137,6 +137,7 @@ export default function CaregiverMedicationTab({ patientName = 'Patient', onData
   };
 
   const safeMedList = medications || [];
+  const matchingMedication = safeMedList.find((med) => med.name.trim().toLowerCase() === name.trim().toLowerCase());
 
   return (
     <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-8 animate-fade-in">
@@ -214,6 +215,13 @@ export default function CaregiverMedicationTab({ patientName = 'Patient', onData
                   />
                 </div>
               </div>
+
+              {matchingMedication && (
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+                  {name.trim()} is already scheduled for {matchingMedication.time_of_day.toLowerCase()}.
+                  Add this entry as another daily dose by choosing its own time below. Each scheduled dose is tracked separately.
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
@@ -306,7 +314,7 @@ export default function CaregiverMedicationTab({ patientName = 'Patient', onData
                   className="w-full px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                  <span>{isSubmitting ? 'Saving Prescription...' : `Add to ${patientName}'s Schedule`}</span>
+                  <span>{isSubmitting ? 'Saving Prescription...' : matchingMedication ? 'Add Another Daily Dose' : `Add to ${patientName}'s Schedule`}</span>
                 </button>
               </div>
             </form>

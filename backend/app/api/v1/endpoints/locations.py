@@ -1,6 +1,10 @@
 import math
 from datetime import datetime, timedelta
 from typing import List, Optional
+from urllib.error import URLError
+from urllib.parse import quote
+from urllib.request import urlopen
+import json
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -238,10 +242,15 @@ def update_geofence(geo_in: GeofenceCreate, db: Session = Depends(get_db)):
     return geofence
 
 @router.get("/return-route", response_model=ReturnRouteResponse)
-def get_return_home_route(user_id: str = "eleanor", db: Session = Depends(get_db)):
+def get_return_home_route(
+    user_id: str = "eleanor",
+    origin_latitude: Optional[float] = Query(None, ge=-90, le=90),
+    origin_longitude: Optional[float] = Query(None, ge=-180, le=180),
+    db: Session = Depends(get_db),
+):
     """
     Instant Visual Return-Home Navigation:
-    Generates direct walking route coordinates and visual guidance
+    Generates a real walking route and visual guidance
     from current position back to Home.
     """
     home = get_home_geofence(db, user_id)
@@ -250,29 +259,41 @@ def get_return_home_route(user_id: str = "eleanor", db: Session = Depends(get_db
             status_code=404,
             detail="No home safe-zone geofence configured yet.",
         )
-    latest_loc = (
-        db.query(Location)
-        .filter(Location.user_id == user_id)
-        .order_by(Location.timestamp.desc(), Location.id.desc())
-        .first()
-    )
-
-    if not latest_loc:
-        raise HTTPException(
-            status_code=404,
-            detail="No current location recorded yet.",
+    if (origin_latitude is None) != (origin_longitude is None):
+        raise HTTPException(status_code=400, detail="Provide both origin latitude and longitude.")
+    if origin_latitude is not None:
+        cur_lat, cur_lng = origin_latitude, origin_longitude
+        cur_addr = "Debug Route Start"
+    else:
+        latest_loc = (
+            db.query(Location)
+            .filter(Location.user_id == user_id)
+            .order_by(Location.timestamp.desc(), Location.id.desc())
+            .first()
         )
-
-    cur_lat, cur_lng = latest_loc.latitude, latest_loc.longitude
-    cur_addr = latest_loc.address or "Current Location"
+        if not latest_loc:
+            raise HTTPException(status_code=404, detail="No current location recorded yet.")
+        cur_lat, cur_lng = latest_loc.latitude, latest_loc.longitude
+        cur_addr = latest_loc.address or "Current Location"
 
     home_lat, home_lng = home.center_latitude, home.center_longitude
-    dist = haversine_distance_meters(cur_lat, cur_lng, home_lat, home_lng)
-    walk_mins = max(1, int(dist / 75.0))  # ~4.5 km/h walking speed
+    coordinates = quote(f"{cur_lng},{cur_lat};{home_lng},{home_lat}", safe=",;")
+    route_url = (
+        "https://routing.openstreetmap.de/routed-foot/route/v1/foot/"
+        f"{coordinates}?overview=full&geometries=geojson&steps=true"
+    )
+    try:
+        with urlopen(route_url, timeout=8) as response:
+            route_result = json.loads(response.read().decode("utf-8"))
+    except (URLError, TimeoutError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="The walking route service is unavailable. Please try again.") from exc
+    if route_result.get("code") != "Ok" or not route_result.get("routes"):
+        raise HTTPException(status_code=502, detail="No walking route could be found between this point and home.")
 
-    # Generate 5-point smooth polyline from current position to home
-    num_steps = 4
-    polyline = []
+    route = route_result["routes"][0]
+    polyline = [[point[1], point[0]] for point in route["geometry"]["coordinates"]]
+    snapped_start = route_result.get("waypoints", [{}])[0].get("location", [cur_lng, cur_lat])
+    cur_lng, cur_lat = snapped_start
     waypoints = [
         ReturnRoutePoint(
             latitude=cur_lat,
@@ -280,25 +301,20 @@ def get_return_home_route(user_id: str = "eleanor", db: Session = Depends(get_db
             step_label=f"Start: You are at {cur_addr}",
         )
     ]
-    polyline.append([cur_lat, cur_lng])
-
-    for i in range(1, num_steps):
-        t = i / float(num_steps)
-        # Small realistic curve
-        offset = 0.0004 * math.sin(t * math.pi)
-        p_lat = round(cur_lat + t * (home_lat - cur_lat) + offset, 6)
-        p_lng = round(cur_lng + t * (home_lng - cur_lng) - offset, 6)
-        polyline.append([p_lat, p_lng])
-        if i == 2:
-            waypoints.append(
-                ReturnRoutePoint(
-                    latitude=p_lat,
-                    longitude=p_lng,
-                    step_label=f"Follow the walking path toward {home.zone_name}",
-                )
-            )
-
-    polyline.append([home_lat, home_lng])
+    for leg in route.get("legs", []):
+        for step in leg.get("steps", []):
+            maneuver = step.get("maneuver", {})
+            location = maneuver.get("location")
+            action = str(maneuver.get("type", "Continue")).replace("_", " ").capitalize()
+            modifier = maneuver.get("modifier")
+            if modifier:
+                action += f" {modifier}"
+            street = step.get("name") or "the path"
+            distance = step.get("distance", 0)
+            distance_label = f" for {round(distance)} meters" if distance >= 20 else ""
+            label = f"{action} onto {street}{distance_label}"
+            if location:
+                waypoints.append(ReturnRoutePoint(latitude=location[1], longitude=location[0], step_label=label))
     waypoints.append(
         ReturnRoutePoint(
             latitude=home_lat,
@@ -310,8 +326,8 @@ def get_return_home_route(user_id: str = "eleanor", db: Session = Depends(get_db
     return ReturnRouteResponse(
         origin={"latitude": cur_lat, "longitude": cur_lng, "address": cur_addr},
         destination={"latitude": home_lat, "longitude": home_lng, "address": home.zone_name},
-        distance_meters=round(dist, 1),
-        estimated_walk_minutes=walk_mins,
+        distance_meters=round(route["distance"], 1),
+        estimated_walk_minutes=max(1, round(route["duration"] / 60)),
         waypoints=waypoints,
         polyline=polyline,
     )

@@ -266,8 +266,8 @@ export const updateGeofence = async (geofenceData) => {
   return response.data;
 };
 
-export const getReturnHomeRoute = async () => {
-  const response = await API.get('/locations/return-route');
+export const getReturnHomeRoute = async (origin) => {
+  const response = await API.get('/locations/return-route', { params: origin || {} });
   return response.data;
 };
 

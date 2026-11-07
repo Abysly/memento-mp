@@ -1,14 +1,9 @@
-import os
 import json
 import random
 import re
-import logging
 from datetime import datetime
 from typing import Optional, List, Dict, Any, Tuple
 from sqlalchemy.orm import Session
-
-from google import genai
-from google.genai import types
 
 from app.models.person import Person
 from app.models.memory import Memory
@@ -27,8 +22,6 @@ from app.schemas.quiz import (
     QuizSkipResponse,
     QuizSessionSummaryResponse,
 )
-
-logger = logging.getLogger("memento.quiz")
 
 # Normalized string sanitizer for open recall
 def normalize_text(text: str) -> str:
@@ -562,70 +555,6 @@ class DeterministicQuizBuilder:
         return questions[:max_questions]
 
 
-class GeminiQuizService:
-    """Uses Gemini strictly to polish phrasing and explanations while maintaining 100% grounded facts."""
-
-    def __init__(self):
-        self._client = None
-        self._cached_api_key = None
-
-    def _get_client(self) -> Optional[genai.Client]:
-        api_key = os.getenv("GEMINI_API_KEY", "").strip()
-        if not api_key:
-            return None
-        if self._client is None or self._cached_api_key != api_key:
-            try:
-                self._client = genai.Client(api_key=api_key)
-                self._cached_api_key = api_key
-            except Exception as e:
-                logger.warning(f"Could not initialize Google GenAI Client for Quiz: {e}")
-                return None
-        return self._client
-
-    def polish_question_wording(self, question_data: Dict[str, Any]) -> Dict[str, Any]:
-        """
-        Optionally uses Gemini to refine tone and warmth.
-        Validates output to guarantee no names, options, or answers were modified.
-        """
-        client = self._get_client()
-        if not client:
-            return question_data
-
-        try:
-            prompt = (
-                "You are an expert in supportive cognitive engagement for seniors with memory loss. "
-                "Review the following question and return a gentle, reassuringly worded version.\n"
-                f"Question Prompt: {question_data['prompt_text']}\n"
-                f"Correct Answer: {question_data['correct_answer']}\n"
-                f"Explanation: {question_data.get('explanation', '')}\n\n"
-                "CRITICAL SAFETY RULES:\n"
-                "1. DO NOT change the correct answer.\n"
-                "2. DO NOT invent any new names, places, or dates.\n"
-                "3. Keep the prompt short, calm, and positive.\n"
-                "Output JSON format:\n"
-                '{"prompt_text": "...", "explanation": "..."}'
-            )
-
-            response = client.models.generate_content(
-                model=os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"),
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    temperature=0.2,
-                ),
-            )
-            if response.text:
-                parsed = json.loads(response.text)
-                if "prompt_text" in parsed and parsed["prompt_text"].strip():
-                    question_data["prompt_text"] = parsed["prompt_text"].strip()
-                if "explanation" in parsed and parsed["explanation"].strip():
-                    question_data["explanation"] = parsed["explanation"].strip()
-        except Exception as e:
-            logger.info(f"Gemini wording enhancement skipped (offline fallback used): {e}")
-
-        return question_data
-
-
 class QuizSessionService:
     """Manages the full lifecycle of a patient's quiz session."""
 
@@ -666,18 +595,12 @@ class QuizSessionService:
             started_at=datetime.utcnow(),
         )
         db.add(session)
-        db.commit()
-        db.refresh(session)
-
-        gemini_service = GeminiQuizService()
+        db.flush()
 
         # Insert question records
         for idx, q_data in enumerate(raw_questions):
-            # Optional polish (offline fallback intact)
-            polished = gemini_service.polish_question_wording(q_data)
-
             # Randomize options order
-            opts = polished.get("options")
+            opts = q_data.get("options")
             if opts and isinstance(opts, list):
                 shuffled_opts = list(opts)
                 random.shuffle(shuffled_opts)
@@ -688,24 +611,25 @@ class QuizSessionService:
             qq = QuizQuestion(
                 session_id=session.id,
                 question_index=idx,
-                category=polished["category"],
-                question_format=polished["question_format"],
-                prompt_text=polished["prompt_text"],
-                media_url=polished.get("media_url"),
-                media_caption=polished.get("media_caption"),
+                category=q_data["category"],
+                question_format=q_data["question_format"],
+                prompt_text=q_data["prompt_text"],
+                media_url=q_data.get("media_url"),
+                media_caption=q_data.get("media_caption"),
                 options_json=options_json,
-                correct_answer=polished["correct_answer"],
-                correct_source_type=polished["correct_source_type"],
-                correct_source_id=polished["correct_source_id"],
-                distractor_source_ids_json=json.dumps(polished.get("distractor_source_ids", [])),
-                hints_json=json.dumps(polished.get("hints", [])),
+                correct_answer=q_data["correct_answer"],
+                correct_source_type=q_data["correct_source_type"],
+                correct_source_id=q_data["correct_source_id"],
+                distractor_source_ids_json=json.dumps(q_data.get("distractor_source_ids", [])),
+                hints_json=json.dumps(q_data.get("hints", [])),
                 current_hint_level=0,
-                explanation=polished.get("explanation"),
+                explanation=q_data.get("explanation"),
                 status="unanswered",
             )
             db.add(qq)
 
         db.commit()
+        db.refresh(session)
         return session
 
     @staticmethod
